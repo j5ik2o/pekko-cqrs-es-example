@@ -14,11 +14,10 @@ trait UserAccount extends Entity {
   def rename(newName: UserAccountName): Either[RenameError, (UserAccount, UserAccountEvent)]
   def delete: Either[DeleteError, (UserAccount, UserAccountEvent)]
 
-  // #33 の性質テストが先に使う形（案A）。本体は直しのコミットで入れる。
   def rename(
     newName: UserAccountName,
-    occurredAt: DateTime): Either[RenameError, (UserAccount, UserAccountEvent)] = ???
-  def delete(occurredAt: DateTime): Either[DeleteError, (UserAccount, UserAccountEvent)] = ???
+    occurredAt: DateTime): Either[RenameError, (UserAccount, UserAccountEvent)]
+  def delete(occurredAt: DateTime): Either[DeleteError, (UserAccount, UserAccountEvent)]
 }
 
 object UserAccount {
@@ -26,8 +25,26 @@ object UserAccount {
     id: UserAccountId,
     name: UserAccountName,
     emailAddress: EmailAddress,
-    createdAt: DateTime = DateTime.now(),
-    updatedAt: DateTime = DateTime.now()
+    occurredAt: DateTime
+  ): (UserAccount, UserAccountEvent) =
+    (
+      UserAccountImpl(id, false, name, emailAddress, occurredAt, occurredAt),
+      UserAccountEvent.Created_V1(
+        id = DomainEventId.generate(),
+        entityId = id,
+        name = name,
+        emailAddress = emailAddress,
+        occurredAt = occurredAt
+      ))
+
+  // 互換用に残す2つの時刻を取る形。生成直後の状態は rename で届くため任意の組が届きうる。
+  // イベントの occurredAt は createdAt にそろえ、now() は呼ばない。
+  def apply(
+    id: UserAccountId,
+    name: UserAccountName,
+    emailAddress: EmailAddress,
+    createdAt: DateTime,
+    updatedAt: DateTime
   ): (UserAccount, UserAccountEvent) =
     (
       UserAccountImpl(id, false, name, emailAddress, createdAt, updatedAt),
@@ -36,10 +53,13 @@ object UserAccount {
         entityId = id,
         name = name,
         emailAddress = emailAddress,
-        occurredAt = DateTime.now()
+        occurredAt = createdAt
       ))
 
-  // #33 の性質テストが先に使う形（S1）。本体は直しのコミットで入れる。
+  /**
+   * スナップショットからの復元専用。イベントの適用には使わない（applyEvent は振る舞いを呼ぶ）。 保存された値を値オブジェクトの規則で確かめ、外れたら
+   * IllegalStateException で落とす。
+   */
   def reconstitute(
     id: String,
     firstName: String,
@@ -48,7 +68,33 @@ object UserAccount {
     deleted: Boolean,
     createdAt: DateTime,
     updatedAt: DateTime
-  ): UserAccount = ???
+  ): UserAccount = {
+    val parsedId = UserAccountId.parseFromString(id) match {
+      case Right(v) => v
+      case Left(e) => throw new IllegalStateException(s"Invalid id in snapshot: ${e.message}")
+    }
+    val parsedFirstName = FirstName.parseFromString(firstName) match {
+      case Right(v) => v
+      case Left(e) =>
+        throw new IllegalStateException(s"Invalid firstName in snapshot: ${e.message}")
+    }
+    val parsedLastName = LastName.parseFromString(lastName) match {
+      case Right(v) => v
+      case Left(e) => throw new IllegalStateException(s"Invalid lastName in snapshot: ${e.message}")
+    }
+    val parsedEmail = EmailAddress.parseFromString(emailAddress) match {
+      case Right(v) => v
+      case Left(e) =>
+        throw new IllegalStateException(s"Invalid emailAddress in snapshot: ${e.message}")
+    }
+    UserAccountImpl(
+      parsedId,
+      deleted,
+      UserAccountName(parsedFirstName, parsedLastName),
+      parsedEmail,
+      createdAt,
+      updatedAt)
+  }
 
   def unapply(
     self: UserAccount): Option[(UserAccountId, UserAccountName, EmailAddress, DateTime, DateTime)] =
@@ -64,29 +110,38 @@ object UserAccount {
   ) extends UserAccount {
     override def rename(
       newName: UserAccountName): Either[RenameError, (UserAccount, UserAccountEvent)] =
+      rename(newName, DateTime.now())
+
+    override def rename(
+      newName: UserAccountName,
+      occurredAt: DateTime): Either[RenameError, (UserAccount, UserAccountEvent)] =
       if (name == newName) {
         Left(RenameError.FamilyNameSame)
       } else {
-        val updated = this.copy(name = newName, updatedAt = DateTime.now())
+        val updated = this.copy(name = newName, updatedAt = occurredAt)
         val event = UserAccountEvent.Renamed_V1(
           id = DomainEventId.generate(),
           entityId = id,
           oldName = name,
           newName = newName,
-          occurredAt = DateTime.now()
+          occurredAt = occurredAt
         )
         Right((updated, event))
       }
 
     override def delete: Either[DeleteError, (UserAccount, UserAccountEvent)] =
+      delete(DateTime.now())
+
+    override def delete(
+      occurredAt: DateTime): Either[DeleteError, (UserAccount, UserAccountEvent)] =
       if (deleted) {
         Left(DeleteError.AlreadyDeleted)
       } else {
-        val updated = copy(deleted = true, updatedAt = DateTime.now())
+        val updated = copy(deleted = true, updatedAt = occurredAt)
         val event = UserAccountEvent.Deleted_V1(
           id = DomainEventId.generate(),
           entityId = id,
-          occurredAt = DateTime.now()
+          occurredAt = occurredAt
         )
         Right((updated, event))
       }

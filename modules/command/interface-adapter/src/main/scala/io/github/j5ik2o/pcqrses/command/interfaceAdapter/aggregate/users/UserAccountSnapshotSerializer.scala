@@ -1,5 +1,6 @@
 package io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users
 
+import com.google.protobuf.timestamp.Timestamp
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.users.{
   CreatedSnapshot,
   DeletedSnapshot,
@@ -10,15 +11,13 @@ import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.basic.UserA
 
 import io.github.j5ik2o.pcqrses.command.domain.basic.DateTime
 import io.github.j5ik2o.pcqrses.command.domain.users.{
-  EmailAddress as DomainEmailAddress,
-  FirstName,
-  LastName,
   UserAccount as DomainUserAccount,
-  UserAccountId as DomainUserAccountId,
-  UserAccountName as DomainUserAccountName
+  UserAccountId as DomainUserAccountId
 }
 import UserAccountAggregateState.{Created, Deleted, NotCreated}
 import org.apache.pekko.serialization.SerializerWithStringManifest
+
+import java.time.DateTimeException
 
 class UserAccountSnapshotSerializer extends SerializerWithStringManifest {
 
@@ -91,46 +90,77 @@ class UserAccountSnapshotSerializer extends SerializerWithStringManifest {
     snapshot.toByteArray
   }
 
+  private def timestampToDateTime(field: String, value: Option[Timestamp]): DateTime =
+    value match {
+      case None =>
+        throw new IllegalStateException(s"Missing $field in UserAccountSnapshot")
+      case Some(ts) =>
+        if (ts.nanos < 0 || ts.nanos > 999999999) {
+          throw new IllegalStateException(
+            s"Invalid nanos for $field in UserAccountSnapshot: ${ts.nanos}")
+        }
+        try
+          DateTime.fromSecondsAndNanos(ts.seconds, ts.nanos)
+        catch {
+          case e: DateTimeException =>
+            throw new IllegalStateException(
+              s"Invalid timestamp for $field in UserAccountSnapshot: ${ts.seconds}",
+              e)
+          case e: ArithmeticException =>
+            throw new IllegalStateException(
+              s"Invalid timestamp for $field in UserAccountSnapshot: ${ts.seconds}",
+              e)
+        }
+    }
+
+  private def requireUserName(
+    field: String,
+    value: Option[ProtoUserAccountName]): ProtoUserAccountName =
+    value match {
+      case None =>
+        throw new IllegalStateException(s"Missing $field in UserAccountSnapshot")
+      case Some(v) => v
+    }
+
   override def fromBinary(bytes: Array[Byte], manifest: String): AnyRef = {
     val snapshot = UserAccountSnapshot.parseFrom(bytes)
     snapshot.state match {
       case UserAccountSnapshot.State.NotCreated(notCreated) =>
-        NotCreated(DomainUserAccountId.from(notCreated.userAccountId))
+        DomainUserAccountId.parseFromString(notCreated.userAccountId) match {
+          case Right(id) => NotCreated(id)
+          case Left(e) =>
+            throw new IllegalStateException(
+              s"Invalid userAccountId in NotCreated snapshot: ${e.message}")
+        }
 
       case UserAccountSnapshot.State.Created(created) =>
-        val (userAccount, _) = DomainUserAccount(
-          id = DomainUserAccountId.from(created.userAccountId),
-          name = DomainUserAccountName(
-            FirstName(created.userName.get.firstName),
-            LastName(created.userName.get.lastName)
-          ),
-          emailAddress = DomainEmailAddress(created.emailAddress),
-          createdAt = DateTime.fromSecondsAndNanos(
-            created.createdAt.get.seconds,
-            created.createdAt.get.nanos),
-          updatedAt =
-            DateTime.fromSecondsAndNanos(created.updatedAt.get.seconds, created.updatedAt.get.nanos)
+        val userName = requireUserName("userName", created.userName)
+        val userAccount = DomainUserAccount.reconstitute(
+          id = created.userAccountId,
+          firstName = userName.firstName,
+          lastName = userName.lastName,
+          emailAddress = created.emailAddress,
+          deleted = false,
+          createdAt = timestampToDateTime("createdAt", created.createdAt),
+          updatedAt = timestampToDateTime("updatedAt", created.updatedAt)
         )
         Created(userAccount)
 
       case UserAccountSnapshot.State.Deleted(deleted) =>
-        val (userAccount, _) = DomainUserAccount(
-          id = DomainUserAccountId.from(deleted.userAccountId),
-          name = DomainUserAccountName(
-            FirstName(deleted.userName.get.firstName),
-            LastName(deleted.userName.get.lastName)
-          ),
-          emailAddress = DomainEmailAddress(deleted.emailAddress),
-          createdAt = DateTime.fromSecondsAndNanos(
-            deleted.createdAt.get.seconds,
-            deleted.createdAt.get.nanos),
-          updatedAt =
-            DateTime.fromSecondsAndNanos(deleted.updatedAt.get.seconds, deleted.updatedAt.get.nanos)
+        val userName = requireUserName("userName", deleted.userName)
+        val userAccount = DomainUserAccount.reconstitute(
+          id = deleted.userAccountId,
+          firstName = userName.firstName,
+          lastName = userName.lastName,
+          emailAddress = deleted.emailAddress,
+          deleted = true,
+          createdAt = timestampToDateTime("createdAt", deleted.createdAt),
+          updatedAt = timestampToDateTime("updatedAt", deleted.updatedAt)
         )
         Deleted(userAccount)
 
       case UserAccountSnapshot.State.Empty =>
-        throw new IllegalArgumentException("Unexpected empty state in UserAccountSnapshot")
+        throw new IllegalStateException("Unexpected empty state in UserAccountSnapshot")
     }
   }
 }
