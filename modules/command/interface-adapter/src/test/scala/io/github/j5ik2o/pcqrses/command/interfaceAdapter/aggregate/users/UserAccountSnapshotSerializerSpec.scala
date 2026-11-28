@@ -65,10 +65,12 @@ class UserAccountSnapshotSerializerSpec extends AnyFreeSpec with Matchers {
 
     "manifest should return expected strings" in {
       val id = UserAccountId.generate()
-      val (user, _) = UserAccount(
-        id,
-        UserAccountName(FirstName("John"), LastName("Doe")),
-        EmailAddress("john.doe@example.com"),
+      val user = UserAccount.reconstitute(
+        id = id.asString,
+        firstName = "John",
+        lastName = "Doe",
+        emailAddress = "john.doe@example.com",
+        deleted = false,
         createdAt = DateTime.fromSecondsAndNanos(1710000000L, 123456789),
         updatedAt = DateTime.fromSecondsAndNanos(1710001111L, 987654321)
       )
@@ -92,7 +94,15 @@ class UserAccountSnapshotSerializerSpec extends AnyFreeSpec with Matchers {
       val email = EmailAddress("alice.smith@example.com")
       val createdAt = DateTime.fromSecondsAndNanos(1720000000L, 111222333)
       val updatedAt = DateTime.fromSecondsAndNanos(1720001234L, 444555666)
-      val (user, _) = UserAccount(id, name, email, createdAt = createdAt, updatedAt = updatedAt)
+      val user = UserAccount.reconstitute(
+        id = id.asString,
+        firstName = name.breachEncapsulationOfFirstName.asString,
+        lastName = name.breachEncapsulationOfLastName.asString,
+        emailAddress = email.asString,
+        deleted = false,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+      )
 
       val state = Created(user)
       val bytes = serializer.toBinary(state)
@@ -112,9 +122,9 @@ class UserAccountSnapshotSerializerSpec extends AnyFreeSpec with Matchers {
       val name = UserAccountName(FirstName("Bob"), LastName("Johnson"))
       val email = EmailAddress("bob.johnson@example.com")
       val createdAt = DateTime.fromSecondsAndNanos(1730000000L, 101010101)
-      val updatedAt = DateTime.fromSecondsAndNanos(1730002222L, 202020202)
-      val (user0, _) = UserAccount(id, name, email, createdAt = createdAt, updatedAt = updatedAt)
-      val deletedUser = user0.delete match {
+      val deletedAt = DateTime.fromSecondsAndNanos(1730002222L, 202020202)
+      val (user0, _) = UserAccount(id, name, email, createdAt)
+      val deletedUser = user0.delete(deletedAt) match {
         case Right((u, _)) => u
         case Left(err) => fail(s"Failed to delete user in test setup: $err")
       }
@@ -129,8 +139,7 @@ class UserAccountSnapshotSerializerSpec extends AnyFreeSpec with Matchers {
       s.userName.get.lastName shouldBe name.breachEncapsulationOfLastName.asString
       s.emailAddress shouldBe email.asString
       (s.createdAt.get.seconds, s.createdAt.get.nanos) shouldBe createdAt.toSecondsAndNanos
-      val expectedUpdatedAt = deletedUser.updatedAt.toSecondsAndNanos
-      (s.updatedAt.get.seconds, s.updatedAt.get.nanos) shouldBe expectedUpdatedAt
+      (s.updatedAt.get.seconds, s.updatedAt.get.nanos) shouldBe deletedAt.toSecondsAndNanos
     }
 
     "fromBinary should fail on Empty state" in {
@@ -143,7 +152,8 @@ class UserAccountSnapshotSerializerSpec extends AnyFreeSpec with Matchers {
 
     "R6: fromBinary of Deleted keeps the deleted flag（戻した利用者の delete は拒否される）" in {
       val Deleted(user) = serializer.fromBinary(bytesOf(validDeleted), "Deleted"): @unchecked
-      user.delete shouldBe Left(DeleteError.AlreadyDeleted)
+      user.delete(DateTime.fromSecondsAndNanos(1640000000L, 0)) shouldBe Left(
+        DeleteError.AlreadyDeleted)
     }
 
     "規則から外れたスナップショットの値で IllegalStateException で落ちる" - {
