@@ -8,6 +8,7 @@ import com.github.j5ik2o.pekko.persistence.effector.scaladsl.{
   RetentionCriteria,
   SnapshotCriteria
 }
+import io.github.j5ik2o.pcqrses.command.domain.basic.DateTime
 import io.github.j5ik2o.pcqrses.command.domain.users.{UserAccount, UserAccountEvent, UserAccountId}
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.users.UserAccountProtocol.*
 import org.apache.pekko.actor.typed.Behavior
@@ -20,7 +21,7 @@ object UserAccountAggregate {
     effector: PersistenceEffector[UserAccountAggregateState, UserAccountEvent, Command])
     : Behavior[Command] = Behaviors.receiveMessagePartial {
     case Create(id, name, emailAddress, replyTo) if state.id == id =>
-      val (newState, event) = UserAccount(id, name, emailAddress)
+      val (newState, event) = UserAccount(id, name, emailAddress, DateTime.now())
       effector
         .persistEvent(event) { _ =>
           replyTo ! CreateSucceeded(id)
@@ -39,7 +40,7 @@ object UserAccountAggregate {
     : Behavior[Command] =
     Behaviors.receiveMessagePartial {
       case Rename(id, newName, replyTo) if state.user.id == id =>
-        state.user.rename(newName) match {
+        state.user.rename(newName, DateTime.now()) match {
           case Left(reason) =>
             replyTo ! RenameFailed(id, reason)
             Behaviors.same
@@ -50,7 +51,7 @@ object UserAccountAggregate {
             }
         }
       case Delete(id, replyTo) if state.user.id == id =>
-        state.user.delete match {
+        state.user.delete(DateTime.now()) match {
           case Left(reason) =>
             replyTo ! DeleteFailed(id, reason)
             Behaviors.same

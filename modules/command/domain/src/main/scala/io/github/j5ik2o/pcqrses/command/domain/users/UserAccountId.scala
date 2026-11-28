@@ -27,10 +27,19 @@ object UserAccountId {
       Left(UserAccountIdError.Empty)
     } else if (value.length != 26) {
       Left(UserAccountIdError.InvalidLength)
-    } else if (!CrockfordBase32.isValidBase32(value)) {
-      Left(UserAccountIdError.InvalidFormat)
     } else {
-      Right(apply(ULID.fromString(value)))
+      // CrockfordBase32.isValidBase32 は '~' など文字コード 123〜127 の文字で
+      // ArrayIndexOutOfBoundsException を投げることがあるため、例外を Left に変える (F1, #33)。
+      try
+        if (!CrockfordBase32.isValidBase32(value)) {
+          Left(UserAccountIdError.InvalidFormat)
+        } else {
+          Right(apply(ULID.fromString(value)))
+        }
+      catch {
+        case _: ArrayIndexOutOfBoundsException => Left(UserAccountIdError.InvalidFormat)
+        case _: IllegalArgumentException => Left(UserAccountIdError.InvalidFormat)
+      }
     }
 
   private case class UserAccountIdImpl(ulid: ULID) extends UserAccountId {

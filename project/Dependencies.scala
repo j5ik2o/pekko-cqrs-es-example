@@ -85,6 +85,10 @@ object Dependencies {
     val munit = "org.scalameta" %% "munit" % "1.0.0"
   }
 
+  object scalatestplus {
+    val scalacheck = "org.scalatestplus" %% "scalacheck-1-16" % "3.2.12.0"
+  }
+
   object scalatest {
     val scalatest = "org.scalatest" %% "scalatest" % Version.scalaTest
   }

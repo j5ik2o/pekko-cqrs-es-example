@@ -166,7 +166,7 @@ lazy val commandInterfaceAdapter = (project in file("modules/command/interface-a
       apachePekko.actorTestKitTyped % Test,
       apachePekko.persistenceTestkit % Test,
       scalamock.scalatest % Test,
-      "org.scalatestplus" %% "scalacheck-1-16" % "3.2.12.0" % Test,
+      scalatestplus.scalacheck % Test,
       apachePekko.discovery,
       apachePekko.clusterTyped,
       apachePekko.clusterShardingTyped,
