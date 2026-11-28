@@ -11,9 +11,6 @@ trait UserAccount extends Entity {
   def createdAt: DateTime
   def updatedAt: DateTime
 
-  def rename(newName: UserAccountName): Either[RenameError, (UserAccount, UserAccountEvent)]
-  def delete: Either[DeleteError, (UserAccount, UserAccountEvent)]
-
   def rename(
     newName: UserAccountName,
     occurredAt: DateTime): Either[RenameError, (UserAccount, UserAccountEvent)]
@@ -35,25 +32,6 @@ object UserAccount {
         name = name,
         emailAddress = emailAddress,
         occurredAt = occurredAt
-      ))
-
-  // 互換用に残す2つの時刻を取る形。生成直後の状態は rename で届くため任意の組が届きうる。
-  // イベントの occurredAt は createdAt にそろえ、now() は呼ばない。
-  def apply(
-    id: UserAccountId,
-    name: UserAccountName,
-    emailAddress: EmailAddress,
-    createdAt: DateTime,
-    updatedAt: DateTime
-  ): (UserAccount, UserAccountEvent) =
-    (
-      UserAccountImpl(id, false, name, emailAddress, createdAt, updatedAt),
-      UserAccountEvent.Created_V1(
-        id = DomainEventId.generate(),
-        entityId = id,
-        name = name,
-        emailAddress = emailAddress,
-        occurredAt = createdAt
       ))
 
   /**
@@ -109,10 +87,6 @@ object UserAccount {
     updatedAt: DateTime
   ) extends UserAccount {
     override def rename(
-      newName: UserAccountName): Either[RenameError, (UserAccount, UserAccountEvent)] =
-      rename(newName, DateTime.now())
-
-    override def rename(
       newName: UserAccountName,
       occurredAt: DateTime): Either[RenameError, (UserAccount, UserAccountEvent)] =
       if (name == newName) {
@@ -128,9 +102,6 @@ object UserAccount {
         )
         Right((updated, event))
       }
-
-    override def delete: Either[DeleteError, (UserAccount, UserAccountEvent)] =
-      delete(DateTime.now())
 
     override def delete(
       occurredAt: DateTime): Either[DeleteError, (UserAccount, UserAccountEvent)] =
