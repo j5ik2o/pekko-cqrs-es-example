@@ -48,7 +48,7 @@ object MainActor {
         s"Command API server initializing... (timeout: ${commandApiConfig.actorTimeout}, host: ${commandApiConfig.server.host}:${commandApiConfig.server.port}, cluster: $isClusterEnabled)")
 
       if (isClusterEnabled) {
-        initializeCluster(context)
+        initializeCluster(context, commandApiConfig.loadBalancerConfig)
       }
 
       // UserAccountUseCaseとGraphQLサービスの初期化
@@ -165,7 +165,9 @@ object MainActor {
     }
   }
 
-  private def initializeCluster(context: scaladsl.ActorContext[Command]): Unit = {
+  private def initializeCluster(
+    context: scaladsl.ActorContext[Command],
+    lbConfig: LoadBalancerConfig): Unit = {
     implicit val system: ActorSystem[Nothing] = context.system
     implicit val executionContext: ExecutionContextExecutor = system.executionContext
 
@@ -174,10 +176,6 @@ object MainActor {
 
     val management = PekkoManagement(system)
     val coordinatedShutdown = CoordinatedShutdown(system)
-    val config = system.settings.config
-
-    val lbConfig = LoadBalancerConfig.from(config.getConfig("pcqrses.command-api"))
-
     startManagementWithGracefulShutdown(context, management, coordinatedShutdown, lbConfig)
 
     if (system.settings.config.hasPath(

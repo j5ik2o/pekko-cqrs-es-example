@@ -29,6 +29,8 @@ object UserAccountAggregate {
     case Get(id, replyTo) if state.id == id =>
       replyTo ! GetNotFoundFailed(id)
       Behaviors.same
+    case Stop(_) =>
+      Behaviors.stopped
   }
 
   private def handleCreated(
@@ -61,14 +63,19 @@ object UserAccountAggregate {
       case Get(id, replyTo) if state.user.id == id =>
         replyTo ! GetSucceeded(state.user)
         Behaviors.same
+      case Stop(_) =>
+        Behaviors.stopped
     }
 
   private def handleDeleted(
     state: UserAccountAggregateState.Deleted,
     effector: PersistenceEffector[UserAccountAggregateState, UserAccountEvent, Command])
-    : Behavior[Command] = Behaviors.receiveMessagePartial { case Get(id, replyTo) =>
-    replyTo ! GetNotFoundFailed(id)
-    Behaviors.same
+    : Behavior[Command] = Behaviors.receiveMessagePartial {
+    case Get(id, replyTo) =>
+      replyTo ! GetNotFoundFailed(id)
+      Behaviors.same
+    case Stop(_) =>
+      Behaviors.stopped
   }
 
   /**

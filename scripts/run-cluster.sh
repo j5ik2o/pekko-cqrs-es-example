@@ -104,7 +104,7 @@ check_cluster_nodes() {
         fi
         
         # HTTPヘルスチェック
-        if ! wait_for_http "Node ${node_num} HTTP" "http://localhost:${api_port}/health" "Healthy" 120; then
+        if ! wait_for_http "Node ${node_num} HTTP" "http://localhost:${api_port}/api/health" "healthy" 120; then
             echo "❌ Node ${node_num} Command API failed to start within 120 seconds"
             echo "📜 Showing recent logs for node ${node_num}:"
             docker compose $compose_files logs --tail=50 command-api-${node_num}
@@ -127,15 +127,15 @@ check_cluster_nodes() {
 show_cluster_access_points() {
     echo "📍 Access points:"
     echo "  - Command Node 1: http://localhost:${CLUSTER_NODE1_API_PORT}"
-    echo "    Command Health: http://localhost:${CLUSTER_NODE1_API_PORT}/health"
+    echo "    Command Health: http://localhost:${CLUSTER_NODE1_API_PORT}/api/health"
     echo "    Command Management: http://localhost:${CLUSTER_NODE1_MANAGEMENT_PORT}"
     echo ""
     echo "  - Command Node 2: http://localhost:${CLUSTER_NODE2_API_PORT}"
-    echo "    Command Health: http://localhost:${CLUSTER_NODE2_API_PORT}/health"
+    echo "    Command Health: http://localhost:${CLUSTER_NODE2_API_PORT}/api/health"
     echo "    Command Management: http://localhost:${CLUSTER_NODE2_MANAGEMENT_PORT}"
     echo ""
     echo "  - Command Node 3: http://localhost:${CLUSTER_NODE3_API_PORT}"
-    echo "    Command Health: http://localhost:${CLUSTER_NODE3_API_PORT}/health"
+    echo "    Command Health: http://localhost:${CLUSTER_NODE3_API_PORT}/api/health"
     echo "    Command Management: http://localhost:${CLUSTER_NODE3_MANAGEMENT_PORT}"
     echo ""
     echo "📊 Cluster Management UI:"

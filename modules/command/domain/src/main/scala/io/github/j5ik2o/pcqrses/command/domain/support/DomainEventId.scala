@@ -13,13 +13,6 @@ object DomainEventId {
 
   def generate(): DomainEventId = AggregateEventIdImpl(ULID.newULID)
 
-  def parse(value: String): Either[Exception, DomainEventId] =
-    try
-      Right(from(value))
-    catch {
-      case e: IllegalArgumentException => Left(e)
-    }
-
   private final case class AggregateEventIdImpl(ulid: ULID) extends DomainEventId {
     override def asString: String = ulid.toString
   }
