@@ -13,6 +13,12 @@ trait UserAccount extends Entity {
 
   def rename(newName: UserAccountName): Either[RenameError, (UserAccount, UserAccountEvent)]
   def delete: Either[DeleteError, (UserAccount, UserAccountEvent)]
+
+  // #33 の性質テストが先に使う形（案A）。本体は直しのコミットで入れる。
+  def rename(
+    newName: UserAccountName,
+    occurredAt: DateTime): Either[RenameError, (UserAccount, UserAccountEvent)] = ???
+  def delete(occurredAt: DateTime): Either[DeleteError, (UserAccount, UserAccountEvent)] = ???
 }
 
 object UserAccount {
@@ -32,6 +38,17 @@ object UserAccount {
         emailAddress = emailAddress,
         occurredAt = DateTime.now()
       ))
+
+  // #33 の性質テストが先に使う形（S1）。本体は直しのコミットで入れる。
+  def reconstitute(
+    id: String,
+    firstName: String,
+    lastName: String,
+    emailAddress: String,
+    deleted: Boolean,
+    createdAt: DateTime,
+    updatedAt: DateTime
+  ): UserAccount = ???
 
   def unapply(
     self: UserAccount): Option[(UserAccountId, UserAccountName, EmailAddress, DateTime, DateTime)] =
