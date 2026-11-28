@@ -123,7 +123,15 @@ class UserAccountPassivationPropertySpec
   private val newName = UserAccountName(FirstName("太郎"), LastName("鈴木"))
   private val email = EmailAddress("hanako@example.com")
 
-  /** 列を ShardStandIn に流し、届いた返信を送った順に集める。返信が来なくなったところで止める */
+  /** 期待の件数が揃った後に、余分な返信（重複など）が来ないかを待つ時間 */
+  private val extraReplyWait = 200.millis
+
+  /**
+   * 列を ShardStandIn に流し、届いた返信を送った順に集める。返信が来なくなったところで止める。
+   *
+   * 期待の件数が揃ったら、余分な返信（末尾の Get への重複など）が来ないかも `extraReplyWait` だけ待ち、来たものは返信に足す。 足したものは
+   * `assertSameReplies` が件数の食い違いとして落とす
+   */
   private def runThroughStandIn(scenario: Scenario): (Vector[Msg], Vector[Any], Vector[Any]) = {
     JournalControl.setWriteDelay(pid(scenario.id), scenario.writeDelay)
     JournalControl.setReplayDelay(pid(scenario.id), scenario.replayDelay)
@@ -133,15 +141,25 @@ class UserAccountPassivationPropertySpec
     val all = scenario.msgs :+ Msg.Get(scenario.id)
     all.foreach(m => shard ! ShardStandIn.Deliver(toCommand(m, probe.ref)))
     val expected = expectedReplies(scenario.id, all)
-    val actual = Iterator
+    val replies = Iterator
       .continually(Try(probe.receiveMessage(replyTimeout)).toOption)
       .take(expected.size)
       .takeWhile(_.isDefined)
       .flatten
       .map(observe)
       .toVector
+    val extra =
+      if (replies.size < expected.size) Vector.empty
+      else
+        Iterator
+          .continually(Try(probe.receiveMessage(extraReplyWait)).toOption)
+          .take(expected.size)
+          .takeWhile(_.isDefined)
+          .flatten
+          .map(observe)
+          .toVector
     testKit.stop(shard)
-    (all, expected, actual)
+    (all, expected, replies ++ extra)
   }
 
   /** 送った列と、モデルの答え（返信・返信なし・停止） */
@@ -168,6 +186,8 @@ class UserAccountPassivationPropertySpec
       val missing =
         if (actual.size < expected.size)
           s"返信は ${actual.size}/${expected.size} 件で止まった（${actual.size} 件目より後の返信が来ない）"
+        else if (actual.size > expected.size)
+          s"返信は ${actual.size}/${expected.size} 件（期待より ${actual.size - expected.size} 件多い）"
         else s"返信は ${actual.size}/${expected.size} 件"
       fail(s"""$label: $missing。最初の食い違いは返信の $firstDiff 件目
          |  期待: ${expected.lift(firstDiff).map(showObserved).getOrElse("（なし）")}

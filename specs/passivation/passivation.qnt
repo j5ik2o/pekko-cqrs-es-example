@@ -181,9 +181,13 @@ module passivation {
     },
   }
 
-  // パッシベーションが始まる。きっかけは wrapper の Passivate（受信のタイムアウト）、Shard の
-  // default-idle-strategy、hand-off のどれでもよい。Shard は Passivating になり、停止メッセージを送る
-  // （Shard.passivate）。時刻は持たないので、Active ならいつでも起きうる
+  // パッシベーションが始まる。きっかけは wrapper の Passivate（受信のタイムアウト）か、Shard の
+  // default-idle-strategy のどちらでもよい。Shard は Passivating になり、停止メッセージを送る
+  // （Shard.passivate）。時刻は持たないので、Active ならいつでも起きうる。
+  // hand-off はこの模型の対象外。hand-off では Shard が entity を unwatch して HandOffStopper に止めさせ、
+  // entityStopped（Shard.entityTerminated の Passivating の枝）を通らないので、同じ Shard で entity を
+  // 起こし直さない。HandOff の後に来たコマンドは ShardRegion が溜めて新しい home へ配る（BeginHandOff から
+  // HandOff までに溜めたものは捨てる）。Pekko v1.1.3 の Shard.handOff と ShardRegion の BeginHandOff・HandOff
   action passivate = all {
     shard.st == Active,
     not(entity.stopInMailbox),
@@ -194,7 +198,12 @@ module passivation {
     stats' = stats,
   }
 
-  // wrapper が停止メッセージを受信箱から取り出す
+  // wrapper が停止メッセージを受信箱から取り出す。
+  // 前提：entity の ID はゼロ値でない。ID がゼロ値で wrapper の受信のタイムアウトが有効なとき
+  // （idleTimeout > 0 かつ enablePassivation）、停止メッセージは wrapper のアイドルのメッセージと等しく、
+  // wrapper は子へ転送せず Passivate に変える。Shard は Passivating なので捨て、案 B でも詰まると読める（実物では
+  // 確かめていない）。
+  // この模型はその経路を扱わない（ID は ULID.newULID で作るので、公開 API からは届かない）
   action deliverStop = all {
     entity.stopInMailbox,
     lastAction' = ADeliverStop,

@@ -60,8 +60,12 @@ class ClusterModeStartupSpec extends AnyFreeSpec with Matchers {
         }
       })
       val client = HttpClient.newHttpClient()
+      // 要求ごとの期限。省くと無期限に待ち、接続だけ受けて応えない相手で下の 30 秒の期限が効かない
       val request =
-        HttpRequest.newBuilder(URI.create(s"http://127.0.0.1:$httpPort/api/health")).build()
+        HttpRequest
+          .newBuilder(URI.create(s"http://127.0.0.1:$httpPort/api/health"))
+          .timeout(java.time.Duration.ofSeconds(5))
+          .build()
       val deadline = 30.seconds.fromNow
       var healthy = false
       var failure: Option[String] = None
