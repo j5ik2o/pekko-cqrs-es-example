@@ -16,8 +16,8 @@ import scala.util.Try
  * R13（#13）：クラスタ構成の `MainActor` が、load-balancer の設定を読み違えずに起動する。
  *
  * main では `initializeCluster` が `pcqrses.command-api` の直下から `detach-wait-duration` を読み、
- * `No configuration setting found for key 'detach-wait-duration'` で `MainActor` の生成が落ちる。
- * seed-nodes を自分に向け、remote・management・HTTP は空きポートにする。
+ * `No configuration setting found for key 'detach-wait-duration'` で `MainActor` の生成が落ちる。 seed-nodes
+ * を自分に向け、remote・management・HTTP は空きポートにする。
  */
 class ClusterModeStartupSpec extends AnyFreeSpec with Matchers {
 

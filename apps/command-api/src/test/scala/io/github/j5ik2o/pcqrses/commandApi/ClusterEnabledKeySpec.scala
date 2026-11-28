@@ -7,8 +7,7 @@ import org.scalatest.matchers.should.Matchers
 /**
  * #14：`pekko.conf` の `cluster.enabled` と `actor.provider` を、環境変数だけで切り替えられるか。
  *
- * 環境変数の代わりに、同じ名前の最上位のキーを `parseString` で渡す。`resolve` は実行環境の環境変数を見ない形にして、
- * 手元や CI の環境に左右されないようにする。
+ * 環境変数の代わりに、同じ名前の最上位のキーを `parseString` で渡す。`resolve` は実行環境の環境変数を見ない形にして、 手元や CI の環境に左右されないようにする。
  */
 object ClusterEnabledKeySpec {
 
@@ -32,7 +31,8 @@ class ClusterEnabledKeySpec extends AnyFreeSpec with Matchers {
     // R14a（red）：main では enabled が pekko.actor.cluster の下にあり、pekko.cluster.enabled が無い
     "PEKKO_CLUSTER_ENABLED = true が pekko.cluster.enabled に届く" in {
       val config = pekkoConfWith("PEKKO_CLUSTER_ENABLED = true")
-      withClue(s"pekko.actor.cluster.enabled hasPath=${config.hasPath("pekko.actor.cluster.enabled")}: ") {
+      withClue(
+        s"pekko.actor.cluster.enabled hasPath=${config.hasPath("pekko.actor.cluster.enabled")}: ") {
         config.hasPath("pekko.cluster.enabled") shouldBe true
       }
       isClusterEnabled(config) shouldBe true
