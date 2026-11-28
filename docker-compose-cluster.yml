@@ -10,6 +10,7 @@ x-dynamodb-env: &dynamodb-env
 
 x-cluster-env: &cluster-env
   PEKKO_CLUSTER_ENABLED: "true"
+  PEKKO_ACTOR_PROVIDER: cluster
   PEKKO_MANAGEMENT_HTTP_HOSTNAME: 0.0.0.0
   PEKKO_MANAGEMENT_HTTP_PORT: 8558
   PEKKO_CLUSTER_SEED_NODES: "pekko://command-api-system@command-api-1:2551"
@@ -41,7 +42,7 @@ services:
       <<: [*dynamodb-env, *cluster-env]
       PEKKO_REMOTE_HOSTNAME: command-api-1
       PEKKO_REMOTE_PORT: 2551
-      JAVA_OPTS: "-Dpekko.cluster.enabled=true -Dpekko.actor.provider=cluster -Dpekko.remote.artery.canonical.hostname=command-api-1 -Dpekko.remote.artery.canonical.port=2551 -Dpekko.cluster.seed-nodes.0=pekko://command-api-system@command-api-1:2551 -Dpekko.management.http.hostname=0.0.0.0 -Dpekko.management.http.port=8558"
+      JAVA_OPTS: "-Dpekko.remote.artery.canonical.hostname=command-api-1 -Dpekko.remote.artery.canonical.port=2551 -Dpekko.cluster.seed-nodes.0=pekko://command-api-system@command-api-1:2551 -Dpekko.management.http.hostname=0.0.0.0 -Dpekko.management.http.port=8558"
 
   # Command API Cluster - Node 2
   command-api-2:
@@ -56,7 +57,7 @@ services:
       <<: [*dynamodb-env, *cluster-env]
       PEKKO_REMOTE_HOSTNAME: command-api-2
       PEKKO_REMOTE_PORT: 2551
-      JAVA_OPTS: "-Dpekko.cluster.enabled=true -Dpekko.actor.provider=cluster -Dpekko.remote.artery.canonical.hostname=command-api-2 -Dpekko.remote.artery.canonical.port=2551 -Dpekko.cluster.seed-nodes.0=pekko://command-api-system@command-api-1:2551 -Dpekko.management.http.hostname=0.0.0.0 -Dpekko.management.http.port=8558"
+      JAVA_OPTS: "-Dpekko.remote.artery.canonical.hostname=command-api-2 -Dpekko.remote.artery.canonical.port=2551 -Dpekko.cluster.seed-nodes.0=pekko://command-api-system@command-api-1:2551 -Dpekko.management.http.hostname=0.0.0.0 -Dpekko.management.http.port=8558"
 
   # Command API Cluster - Node 3
   command-api-3:
@@ -71,4 +72,4 @@ services:
       <<: [*dynamodb-env, *cluster-env]
       PEKKO_REMOTE_HOSTNAME: command-api-3
       PEKKO_REMOTE_PORT: 2551
-      JAVA_OPTS: "-Dpekko.cluster.enabled=true -Dpekko.actor.provider=cluster -Dpekko.remote.artery.canonical.hostname=command-api-3 -Dpekko.remote.artery.canonical.port=2551 -Dpekko.cluster.seed-nodes.0=pekko://command-api-system@command-api-1:2551 -Dpekko.management.http.hostname=0.0.0.0 -Dpekko.management.http.port=8558"
+      JAVA_OPTS: "-Dpekko.remote.artery.canonical.hostname=command-api-3 -Dpekko.remote.artery.canonical.port=2551 -Dpekko.cluster.seed-nodes.0=pekko://command-api-system@command-api-1:2551 -Dpekko.management.http.hostname=0.0.0.0 -Dpekko.management.http.port=8558"
