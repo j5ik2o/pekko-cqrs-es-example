@@ -62,7 +62,8 @@ object UserAccountReadModelUpdater {
   def occurredAtTimestamp(event: UserAccountEvent): Timestamp = {
     val instant = event.occurredAt.asInstant
     try {
-      val _ = Math.multiplyExact(instant.getEpochSecond, 1000L)
+      val millis = Math.multiplyExact(instant.getEpochSecond, 1000L)
+      val _ = Math.addExact(millis, (instant.getNano / 1000000).toLong)
     } catch {
       case e: ArithmeticException =>
         throw new IllegalArgumentException(
