@@ -9,13 +9,13 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 
-import java.time.{LocalDateTime, ZoneOffset}
+import java.time.Instant
 import scala.collection.mutable
 
 /**
  * #33 の性質 P1〜P4。`whenever`・`suchThat` は使わず、不正な値も組み立てて作る（除外を付けない）。
  *
- * 時刻はゾーンを通さず `LocalDateTime` の全域から作り、端の値と、前に出した時刻の選び直し（重複）を混ぜる。端と重複が実際に出たかを数え、少なければ落とす。
+ * 時刻はゾーンを通さず `Instant` の全域から作り、端の値と、前に出した時刻の選び直し（重複）を混ぜる。端と重複が実際に出たかを数え、少なければ落とす。
  */
 class UserAccountReplayPropertySpec
   extends AnyFreeSpec
@@ -92,21 +92,20 @@ class UserAccountReplayPropertySpec
   }
 
   private def observeScenario(coverage: Coverage, result: Live): Unit = {
-    val times = result.events.map(_.occurredAt.asLocalDateTime)
-    val seconds = times.map(_.toEpochSecond(ZoneOffset.UTC))
+    val times = result.events.map(_.occurredAt.asInstant)
+    val seconds = times.map(_.getEpochSecond)
     val (user, _) = userOf(result.state)
     coverage.observe(
       "秒の下端" -> seconds.contains(MinSecond),
       "秒の上端" -> seconds.contains(MaxSecond),
       "ナノ秒の0" -> times.exists(_.getNano == 0),
       "ナノ秒の999999999" -> times.exists(_.getNano == MaxNano),
-      "ちょうどLocalDateTime.MIN" -> times.contains(LocalDateTime.MIN),
-      "ちょうどLocalDateTime.MAX" -> times.contains(LocalDateTime.MAX),
+      "ちょうどInstant.MIN" -> times.contains(Instant.MIN),
+      "ちょうどInstant.MAX" -> times.contains(Instant.MAX),
       "同じ時刻" -> (times.distinct.size < times.size),
       "同じ名前への変更の拒否" -> (result.rejectedRenames > 0),
       "削除の後の操作" -> (result.afterDelete > 0),
-      "updatedAt<createdAt" -> user.updatedAt.asLocalDateTime.isBefore(
-        user.createdAt.asLocalDateTime),
+      "updatedAt<createdAt" -> user.updatedAt.asInstant.isBefore(user.createdAt.asInstant),
       "長さ256の名前" -> Seq(
         user.name.breachEncapsulationOfFirstName.asString,
         user.name.breachEncapsulationOfLastName.asString).exists(_.length == 256),
@@ -121,8 +120,8 @@ class UserAccountReplayPropertySpec
     ("秒の上端", 0.05, 1),
     ("ナノ秒の0", 0.05, 1),
     ("ナノ秒の999999999", 0.05, 1),
-    ("ちょうどLocalDateTime.MIN", 0.0, 1),
-    ("ちょうどLocalDateTime.MAX", 0.0, 1),
+    ("ちょうどInstant.MIN", 0.0, 1),
+    ("ちょうどInstant.MAX", 0.0, 1),
     ("同じ時刻", 0.10, 1),
     ("同じ名前への変更の拒否", 0.05, 1),
     ("削除の後の操作", 0.05, 1),
@@ -214,8 +213,8 @@ class UserAccountReplayPropertySpec
 
 object UserAccountReplayPropertySpec {
 
-  val MinSecond: Long = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC)
-  val MaxSecond: Long = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC)
+  val MinSecond: Long = Instant.MIN.getEpochSecond
+  val MaxSecond: Long = Instant.MAX.getEpochSecond
   val MaxNano: Int = 999999999
 
   private val Crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -267,7 +266,7 @@ object UserAccountReplayPropertySpec {
       EmailMalformed
   }
 
-  // 秒は LocalDateTime の全域（UTC で数えた秒）、ナノ秒は 0〜999,999,999。どちらも下端・上端・範囲の中を 1:1:18 で混ぜる
+  // 秒は Instant の全域（エポック秒）、ナノ秒は 0〜999,999,999。どちらも下端・上端・範囲の中を 1:1:18 で混ぜる
   val second: Gen[Long] = Gen.frequency(
     1 -> Gen.const(MinSecond),
     1 -> Gen.const(MaxSecond),
@@ -280,7 +279,7 @@ object UserAccountReplayPropertySpec {
     for {
       s <- second
       n <- nano
-    } yield DateTime(LocalDateTime.ofEpochSecond(s, n, ZoneOffset.UTC))
+    } yield DateTime(Instant.ofEpochSecond(s, n))
 
   // 4×2 の小さな集合（同じ名前への変更を頻繁に起こす）と、広い値（長さ 0・1・256 の端と 0〜256 の任意）を 4:1 で混ぜる
   private val smallName: Gen[UserAccountName] =

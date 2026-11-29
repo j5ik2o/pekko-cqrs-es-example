@@ -83,15 +83,24 @@ lazy val infrastructure = (project in file("modules/infrastructure"))
     )
   )
 
+// Run the timestamp properties with daylight saving enabled in each forked test JVM.
+lazy val timestampTestSettings = Seq(
+  Test / javaOptions += "-Duser.timezone=America/New_York",
+  Test / unmanagedSourceDirectories +=
+    (LocalRootProject / baseDirectory).value / "modules" / "command" / "test-support" / "src" / "test" / "scala"
+)
+
 // command modules
 
 lazy val commandDomain = (project in file("modules/command/domain"))
   .enablePlugins(JacocoPlugin)
   .settings(commonSettings)
+  .settings(timestampTestSettings)
   .settings(
     name := "command-domain",
     libraryDependencies ++= Seq(
-      apache.commonsLang3
+      apache.commonsLang3,
+      scalameta.toolkit % Test
     )
   )
   .dependsOn(infrastructure)
@@ -131,6 +140,7 @@ lazy val commandInterfaceAdapterEventSerializer =
   (project in file("modules/command/interface-adapter-event-serializer"))
     .enablePlugins(JacocoPlugin, PekkoGrpcPlugin)
     .settings(commonSettings)
+    .settings(timestampTestSettings)
     .settings(
       name := "command-interface-adapter-event-serializer",
       libraryDependencies ++= Seq(
@@ -152,6 +162,7 @@ lazy val commandInterfaceAdapterEventSerializer =
 lazy val commandInterfaceAdapter = (project in file("modules/command/interface-adapter"))
   .enablePlugins(JacocoPlugin, PekkoGrpcPlugin)
   .settings(commonSettings)
+  .settings(timestampTestSettings)
   .settings(
     name := "command-interface-adapter",
     libraryDependencies ++= Seq(
@@ -361,6 +372,7 @@ lazy val readModelUpdater = (project in file("apps/read-model-updater"))
   .enablePlugins(JacocoPlugin, JavaAppPackaging, DockerPlugin)
   .settings(commonSettings)
   .settings(dockerSettings)
+  .settings(timestampTestSettings)
   .settings(
     name := "read-model-updater",
     Compile / mainClass := Some(s"io.github.j5ik2o.${basename}.readModelUpdater.Main"),
@@ -468,6 +480,7 @@ lazy val root = (project in file("."))
     )
   )
   .aggregate(
+    commandInterfaceAdapterEventSerializer,
     commandDomain,
     commandUseCase,
     commandInterfaceAdapter,

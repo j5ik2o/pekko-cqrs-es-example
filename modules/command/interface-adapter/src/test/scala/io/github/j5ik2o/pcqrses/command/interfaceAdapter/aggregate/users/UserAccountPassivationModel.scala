@@ -67,7 +67,7 @@ object UserAccountPassivationModel {
     case Msg.Stop(id) => Stop(id)
   }
 
-  /** `GetSucceeded` の比較用。`createdAt`・`updatedAt` は `DateTime.now()` で、復元のたびに作り直されるので比べない */
+  /** `GetSucceeded` の比較用。`createdAt`・`updatedAt` はイベントの発生時刻としてリプレイで検査する */
   final case class UserView(id: UserAccountId, name: UserAccountName, email: EmailAddress)
 
   def observe(reply: Any): Any = reply match {

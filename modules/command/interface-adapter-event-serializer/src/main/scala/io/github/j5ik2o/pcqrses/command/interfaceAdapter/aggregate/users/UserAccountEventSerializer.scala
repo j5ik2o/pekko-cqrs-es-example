@@ -2,7 +2,14 @@ package io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users
 
 import io.github.j5ik2o.pcqrses.command.domain.basic.DateTime
 import io.github.j5ik2o.pcqrses.command.domain.support.DomainEventId
-import io.github.j5ik2o.pcqrses.command.domain.users.{FirstName, LastName, EmailAddress as DomainEmailAddress, UserAccountEvent as DomainUserAccountEvent, UserAccountId as DomainUserAccountId, UserAccountName as DomainUserAccountName}
+import io.github.j5ik2o.pcqrses.command.domain.users.{
+  EmailAddress as DomainEmailAddress,
+  FirstName,
+  LastName,
+  UserAccountEvent as DomainUserAccountEvent,
+  UserAccountId as DomainUserAccountId,
+  UserAccountName as DomainUserAccountName
+}
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.basic.UserAccountName as ProtoUserAccountName
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.users.*
 import org.apache.pekko.serialization.SerializerWithStringManifest
@@ -20,10 +27,11 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
         val payload = UserAccountEvent_Created_V1(
           eventId = id.asString,
           userAccountId = entityId.asString,
-          userName = Some(ProtoUserAccountName(
-            name.breachEncapsulationOfFirstName.asString,
-            name.breachEncapsulationOfLastName.asString
-          )),
+          userName = Some(
+            ProtoUserAccountName(
+              name.breachEncapsulationOfFirstName.asString,
+              name.breachEncapsulationOfLastName.asString
+            )),
           emailAddress = emailAddress.asString,
           occurredAt = {
             val sn = occurredAt.toSecondsAndNanos
@@ -45,14 +53,16 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
         val payload = UserAccountEvent_Renamed_V1(
           eventId = id.asString,
           userAccountId = entityId.asString,
-          oldName = Some(ProtoUserAccountName(
-            oldName.breachEncapsulationOfFirstName.asString,
-            oldName.breachEncapsulationOfLastName.asString
-          )),
-          newName = Some(ProtoUserAccountName(
-            newName.breachEncapsulationOfFirstName.asString,
-            newName.breachEncapsulationOfLastName.asString
-          )),
+          oldName = Some(
+            ProtoUserAccountName(
+              oldName.breachEncapsulationOfFirstName.asString,
+              oldName.breachEncapsulationOfLastName.asString
+            )),
+          newName = Some(
+            ProtoUserAccountName(
+              newName.breachEncapsulationOfFirstName.asString,
+              newName.breachEncapsulationOfLastName.asString
+            )),
           occurredAt = {
             val sn = occurredAt.toSecondsAndNanos
             Some(com.google.protobuf.timestamp.Timestamp(sn._1, sn._2))
@@ -92,6 +102,19 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
     envelope.toByteArray
   }
 
+  private def occurredAtDateTime(value: Option[com.google.protobuf.timestamp.Timestamp]): DateTime =
+    value match {
+      case None =>
+        throw new IllegalArgumentException("Missing occurredAt in UserAccountEvent")
+      case Some(ts) =>
+        DateTime.parseFromSecondsAndNanos(ts.seconds, ts.nanos) match {
+          case Right(v) => v
+          case Left(e) =>
+            throw new IllegalArgumentException(
+              s"Invalid occurredAt in UserAccountEvent: ${e.message}")
+        }
+    }
+
   override def fromBinary(bytes: Array[Byte], manifest: String): AnyRef = {
     val envelope = UserAccountEvent_Envelope.parseFrom(bytes)
     (envelope.eventTypeName, envelope.eventTypeVersion) match {
@@ -105,7 +128,7 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
             LastName(value.userName.get.lastName)
           ),
           emailAddress = DomainEmailAddress(value.emailAddress),
-          occurredAt = DateTime.fromSecondsAndNanos(value.occurredAt.get.seconds, value.occurredAt.get.nanos)
+          occurredAt = occurredAtDateTime(value.occurredAt)
         )
 
       case ("UserAccountEvent.Renamed", "V1") =>
@@ -121,7 +144,7 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
             FirstName(value.newName.get.firstName),
             LastName(value.newName.get.lastName)
           ),
-          occurredAt = DateTime.fromSecondsAndNanos(value.occurredAt.get.seconds, value.occurredAt.get.nanos)
+          occurredAt = occurredAtDateTime(value.occurredAt)
         )
 
       case ("UserAccountEvent.Deleted", "V1") =>
@@ -129,11 +152,12 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
         DomainUserAccountEvent.Deleted_V1(
           id = DomainEventId.from(value.eventId),
           entityId = DomainUserAccountId.from(value.userAccountId),
-          occurredAt = DateTime.fromSecondsAndNanos(value.occurredAt.get.seconds, value.occurredAt.get.nanos)
+          occurredAt = occurredAtDateTime(value.occurredAt)
         )
 
       case (name, ver) =>
-        throw new IllegalArgumentException(s"Unexpected event type: name=$name, version=$ver in UserAccount_Envelope")
+        throw new IllegalArgumentException(
+          s"Unexpected event type: name=$name, version=$ver in UserAccount_Envelope")
     }
   }
 }
