@@ -45,6 +45,7 @@ object TimestampCases {
     Instant.ofEpochMilli(Long.MaxValue).plusNanos(999999))
   private val sqlLimits = Vector(
     Instant.ofEpochSecond(Long.MinValue / 1000L),
+    Instant.ofEpochSecond(Long.MaxValue / 1000L, 808000000),
     Instant.ofEpochSecond(Long.MaxValue / 1000L, maxNano))
   private val protoLimits =
     Vector(Instant.parse("0001-01-01T00:00:00Z"), Instant.parse("9999-12-31T23:59:59.999999999Z"))
