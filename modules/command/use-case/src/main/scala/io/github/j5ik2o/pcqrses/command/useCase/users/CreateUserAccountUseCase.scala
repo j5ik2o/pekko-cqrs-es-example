@@ -12,21 +12,21 @@ import zio.{IO, Task, ZIO}
 import scala.concurrent.ExecutionContext
 
 /**
- * UserAccountUseCaseの実装クラス
+ * ユーザーアカウント作成専用のユースケース
  *
- * Pekkoアクターを使用して実際のビジネスロジックを実行する
+ * Pekkoアクターを使用してユーザーアカウントを作成する
  */
-private[users] final class UserAccountUseCaseImpl(
+final class CreateUserAccountUseCase private (
   userAccountAggregateRef: ActorRef[UserAccountProtocol.Command]
 )(implicit
   timeout: Timeout,
   scheduler: Scheduler,
   ec: ExecutionContext
-) extends UserAccountUseCase {
+) {
 
   private val logger = LoggerFactory.getLogger(this.getClass)
 
-  override def createUserAccount(
+  def execute(
     userAccountName: UserAccountName,
     emailAddress: EmailAddress
   ): IO[UserAccountUseCaseError, UserAccountId] =
@@ -60,4 +60,16 @@ private[users] final class UserAccountUseCaseImpl(
     PekkoInterop.fromFuture {
       userAccountAggregateRef.ask(createMessage)
     }
+}
+
+object CreateUserAccountUseCase {
+
+  def apply(
+    userAccountAggregateRef: ActorRef[UserAccountProtocol.Command]
+  )(implicit
+    timeout: Timeout,
+    scheduler: Scheduler,
+    ec: ExecutionContext
+  ): CreateUserAccountUseCase =
+    new CreateUserAccountUseCase(userAccountAggregateRef)
 }

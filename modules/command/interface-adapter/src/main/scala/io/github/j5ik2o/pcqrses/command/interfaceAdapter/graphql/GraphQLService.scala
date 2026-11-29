@@ -2,7 +2,7 @@ package io.github.j5ik2o.pcqrses.command.interfaceAdapter.graphql
 
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.graphql.errors.GraphQLErrorHandler
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.graphql.schema.GraphQLSchema
-import io.github.j5ik2o.pcqrses.command.useCase.users.UserAccountUseCase
+import io.github.j5ik2o.pcqrses.command.useCase.users.CreateUserAccountUseCase
 import sangria.execution.{ErrorWithResolver, Executor, QueryReducer}
 import sangria.marshalling.circe.*
 import sangria.parser.{QueryParser, SyntaxError}
@@ -19,7 +19,7 @@ import scala.util.{Failure, Success}
  * GraphQLミューテーションの解析、実行、エラーハンドリングを担当
  */
 class GraphQLService(
-  userAccountUseCase: UserAccountUseCase
+  createUserAccountUseCase: CreateUserAccountUseCase
 )(implicit ec: ExecutionContext, zioRuntime: Runtime[Any]) {
 
   private val graphQLSchema = GraphQLSchema()
@@ -47,7 +47,7 @@ class GraphQLService(
   ): Future[Json] =
     QueryParser.parse(query) match {
       case Success(queryAst) =>
-        val context = ResolverContext(userAccountUseCase, zioRuntime)
+        val context = ResolverContext(createUserAccountUseCase, zioRuntime)
         val vars = variables.getOrElse(Json.obj())
 
         // introspectionクエリの場合は深さ制限を緩和
@@ -145,8 +145,8 @@ object GraphQLService {
   /**
    * GraphQLServiceインスタンスを生成
    *
-   * @param userAccountUseCase
-   *   UserAccountUseCase
+   * @param createUserAccountUseCase
+   *   CreateUserAccountUseCase
    * @param ec
    *   ExecutionContext
    * @param zioRuntime
@@ -154,8 +154,8 @@ object GraphQLService {
    * @return
    *   GraphQLServiceインスタンス
    */
-  def apply(userAccountUseCase: UserAccountUseCase)(implicit
+  def apply(createUserAccountUseCase: CreateUserAccountUseCase)(implicit
     ec: ExecutionContext,
     zioRuntime: Runtime[Any]): GraphQLService =
-    new GraphQLService(userAccountUseCase)
+    new GraphQLService(createUserAccountUseCase)
 }
