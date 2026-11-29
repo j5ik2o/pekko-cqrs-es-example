@@ -80,7 +80,7 @@ class CreateUserAccountMutationSpec
       )
     }
 
-    "return the command error type and code in extensions when the actor ask times out" in {
+    "return the current GraphQL error response when the actor ask times out" in {
       val aggregate = createTestProbe[UserAccountProtocol.Command]()
       val result = executeMutation(aggregate.ref, "Ada", "Lovelace", email)
 
@@ -90,10 +90,13 @@ class CreateUserAccountMutationSpec
       val response = result.futureValue
       val errors = response.hcursor.get[Vector[Json]]("errors").toOption.value
       errors should have size 1
-      val extensions = errors.head.hcursor.downField("extensions")
+      val error = errors.head.hcursor
       withClue(s"Response was ${response.noSpaces}: ") {
-        extensions.get[String]("type") shouldBe Right("CommandError")
-        extensions.get[String]("code") shouldBe Right("CREATE_USER_FAILED")
+        response.hcursor.get[Json]("data") shouldBe Right(Json.Null)
+        error.get[Vector[String]]("path") shouldBe Right(Vector("createUserAccount"))
+        error.get[String]("message").toOption.value should startWith(
+          "Failed to create user account: UnexpectedError(Failed to communicate with actor: Ask timed out")
+        error.downField("extensions").succeeded shouldBe false
       }
     }
   }
