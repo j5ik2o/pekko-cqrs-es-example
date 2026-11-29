@@ -58,6 +58,19 @@ object UserAccountReadModelUpdater {
     } else {
       Right(())
     }
+
+  def occurredAtTimestamp(event: UserAccountEvent): Timestamp = {
+    val instant = event.occurredAt.asInstant
+    try {
+      val _ = Math.multiplyExact(instant.getEpochSecond, 1000L)
+    } catch {
+      case e: ArithmeticException =>
+        throw new IllegalArgumentException(
+          s"occurredAt is out of range for java.sql.Timestamp: $instant",
+          e)
+    }
+    Timestamp.from(instant)
+  }
 }
 
 /** JournalHead の1レコードを、チェックポイントと同じトランザクションで Read Model に適用する。 */
@@ -175,7 +188,7 @@ final class UserAccountReadModelUpdater(
   private def applyEvent(event: UserAccountEvent): DBIO[Unit] =
     event match {
       case UserAccountEvent.Created_V1(_, entityId, name, _, occurredAt) =>
-        val occurred = Timestamp.from(occurredAt.asInstant())
+        val occurred = occurredAtTimestamp(event)
         component.UserAccountsDao
           .insertOrUpdate(
             component.UserAccountsRecord(
@@ -196,7 +209,7 @@ final class UserAccountReadModelUpdater(
             (
               newName.breachEncapsulationOfFirstName.asString,
               newName.breachEncapsulationOfLastName.asString,
-              Timestamp.from(occurredAt.asInstant())
+              occurredAtTimestamp(event)
             )
           )
           .flatMap { updatedRows =>

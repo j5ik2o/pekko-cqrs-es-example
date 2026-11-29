@@ -1,49 +1,52 @@
 package io.github.j5ik2o.pcqrses.command.domain.basic
 
-import java.time.format.DateTimeParseException
-import java.time.{Instant, LocalDateTime, ZoneId, ZonedDateTime}
+import java.time.{Clock, DateTimeException, Instant, OffsetDateTime, ZoneId, ZonedDateTime}
 
 trait DateTime {
-  def asLocalDateTime: LocalDateTime
-  def asZonedDateTime(zoneId: ZoneId = ZoneId.systemDefault()): ZonedDateTime =
-    asLocalDateTime.atZone(zoneId)
-  def asInstant(zoneId: ZoneId = ZoneId.systemDefault()): Instant = asZonedDateTime(
-    zoneId).toInstant
-  def toEpochMilli(zoneId: ZoneId = ZoneId.systemDefault()): Long = asInstant(zoneId).toEpochMilli
-  def toSecondsAndNanos: (Long, Int) = {
-    val instant = asInstant()
-    (instant.getEpochSecond, instant.getNano)
-  }
+  def asInstant: Instant
+  def atZone(zoneId: ZoneId): ZonedDateTime = asInstant.atZone(zoneId)
+  def toEpochMilli: Long = asInstant.toEpochMilli
+  def toSecondsAndNanos: (Long, Int) = (asInstant.getEpochSecond, asInstant.getNano)
 }
 
 object DateTime {
-  def apply(value: LocalDateTime): DateTime = DateTimeImpl(value)
-  def unapply(dateTime: DateTime): Option[LocalDateTime] = Some(dateTime.asLocalDateTime)
+  def apply(value: Instant): DateTime = DateTimeImpl(value)
+  def unapply(dateTime: DateTime): Option[Instant] = Some(dateTime.asInstant)
 
-  def now(): DateTime = DateTimeImpl(LocalDateTime.now())
+  def now(clock: Clock = Clock.systemUTC()): DateTime = DateTimeImpl(clock.instant())
 
   def from(value: String): DateTime = parseFromString(value) match {
     case Right(v) => v
     case Left(e) => throw new IllegalArgumentException(e.message)
   }
 
-  def from(value: Instant, zoneId: ZoneId = ZoneId.systemDefault()): DateTime =
-    apply(LocalDateTime.ofInstant(value, zoneId))
-  def from(value: ZonedDateTime): DateTime = apply(value.toLocalDateTime)
-  def fromSecondsAndNanos(
-    seconds: Long,
-    nanos: Int,
-    zoneId: ZoneId = ZoneId.systemDefault()): DateTime =
-    apply(LocalDateTime.ofInstant(Instant.ofEpochSecond(seconds, nanos.toLong), zoneId))
+  def fromSecondsAndNanos(seconds: Long, nanos: Int): DateTime =
+    parseFromSecondsAndNanos(seconds, nanos) match {
+      case Right(v) => v
+      case Left(e) => throw new IllegalArgumentException(e.message)
+    }
 
   def parseFromString(value: String): Either[DateTimeError, DateTime] =
     try
-      Right(DateTimeImpl(LocalDateTime.parse(value)))
+      Right(DateTimeImpl(OffsetDateTime.parse(value).toInstant))
     catch {
-      case e: DateTimeParseException => Left(DateTimeError.InvalidFormat(e.getMessage))
+      case e: DateTimeException => Left(DateTimeError.InvalidFormat(e.getMessage))
     }
 
-  private case class DateTimeImpl(value: LocalDateTime) extends DateTime {
-    override def asLocalDateTime: LocalDateTime = value
+  def parseFromSecondsAndNanos(seconds: Long, nanos: Int): Either[DateTimeError, DateTime] =
+    if (nanos < 0 || nanos > 999999999) {
+      Left(DateTimeError.OutOfRange(seconds, nanos))
+    } else if (seconds < Instant.MIN.getEpochSecond || seconds > Instant.MAX.getEpochSecond) {
+      Left(DateTimeError.OutOfRange(seconds, nanos))
+    } else {
+      try
+        Right(DateTimeImpl(Instant.ofEpochSecond(seconds, nanos.toLong)))
+      catch {
+        case _: DateTimeException => Left(DateTimeError.OutOfRange(seconds, nanos))
+      }
+    }
+
+  private case class DateTimeImpl(value: Instant) extends DateTime {
+    override def asInstant: Instant = value
   }
 }

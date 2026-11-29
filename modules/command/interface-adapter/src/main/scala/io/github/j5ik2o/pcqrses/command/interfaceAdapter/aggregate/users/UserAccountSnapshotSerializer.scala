@@ -17,8 +17,6 @@ import io.github.j5ik2o.pcqrses.command.domain.users.{
 import UserAccountAggregateState.{Created, Deleted, NotCreated}
 import org.apache.pekko.serialization.SerializerWithStringManifest
 
-import java.time.DateTimeException
-
 class UserAccountSnapshotSerializer extends SerializerWithStringManifest {
 
   override def identifier: Int = 20001
@@ -95,21 +93,12 @@ class UserAccountSnapshotSerializer extends SerializerWithStringManifest {
       case None =>
         throw new IllegalStateException(s"Missing $field in UserAccountSnapshot")
       case Some(ts) =>
-        if (ts.nanos < 0 || ts.nanos > 999999999) {
-          throw new IllegalStateException(
-            s"Invalid nanos for $field in UserAccountSnapshot: ${ts.nanos}")
-        }
-        try
-          DateTime.fromSecondsAndNanos(ts.seconds, ts.nanos)
-        catch {
-          case e: DateTimeException =>
+        DateTime.parseFromSecondsAndNanos(ts.seconds, ts.nanos) match {
+          case Right(v) => v
+          case Left(e) =>
             throw new IllegalStateException(
               s"Invalid timestamp for $field in UserAccountSnapshot: ${ts.seconds}",
-              e)
-          case e: ArithmeticException =>
-            throw new IllegalStateException(
-              s"Invalid timestamp for $field in UserAccountSnapshot: ${ts.seconds}",
-              e)
+              new IllegalArgumentException(e.message))
         }
     }
 
