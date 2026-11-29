@@ -2,7 +2,7 @@ package io.github.j5ik2o.pcqrses.commandApi
 
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users.UserAccountAggregateRegistry
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.graphql.GraphQLService
-import io.github.j5ik2o.pcqrses.command.useCase.users.UserAccountUseCase
+import io.github.j5ik2o.pcqrses.command.useCase.users.CreateUserAccountUseCase
 import io.github.j5ik2o.pcqrses.commandApi.config.{CommandApiConfig, LoadBalancerConfig}
 import io.github.j5ik2o.pcqrses.commandApi.routes.GraphQLRoutes
 import org.apache.pekko.actor.CoordinatedShutdown
@@ -51,11 +51,11 @@ object MainActor {
         initializeCluster(context, commandApiConfig.loadBalancerConfig)
       }
 
-      // UserAccountUseCaseとGraphQLサービスの初期化
-      val userAccountUseCase = initializeUserAccountUseCase(commandApiConfig, context)
+      // CreateUserAccountUseCaseとGraphQLサービスの初期化
+      val createUserAccountUseCase = initializeCreateUserAccountUseCase(commandApiConfig, context)
 
       // GraphQLサービスの初期化
-      val graphQLService = GraphQLService(userAccountUseCase)
+      val graphQLService = GraphQLService(createUserAccountUseCase)
       context.log.info("GraphQL service initialized")
 
       // ルートの定義
@@ -103,13 +103,13 @@ object MainActor {
       }
     }
 
-  private def initializeUserAccountUseCase(
+  private def initializeCreateUserAccountUseCase(
     commandApiConfig: CommandApiConfig,
     context: scaladsl.ActorContext[Command])(implicit
     system: ActorSystem[?],
     executionContext: ExecutionContextExecutor,
     zioRuntime: Runtime[Any]
-  ): UserAccountUseCase = {
+  ): CreateUserAccountUseCase = {
     implicit val timeout: Timeout = Timeout(commandApiConfig.actorTimeout)
     implicit val scheduler: Scheduler = system.scheduler
 
@@ -118,7 +118,7 @@ object MainActor {
     val aggregateRef = context.spawn(behavior, "UserAccountAggregateRegistry")
 
     context.log.info("UserAccountAggregateRegistry initialized")
-    UserAccountUseCase(aggregateRef)
+    CreateUserAccountUseCase(aggregateRef)
   }
 
   private def startManagementWithGracefulShutdown(

@@ -1,6 +1,6 @@
 package io.github.j5ik2o.pcqrses.command.interfaceAdapter.graphql
 
-import io.github.j5ik2o.pcqrses.command.useCase.users.UserAccountUseCase
+import io.github.j5ik2o.pcqrses.command.useCase.users.CreateUserAccountUseCase
 import zio.{Runtime, Task}
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -8,15 +8,15 @@ import scala.concurrent.{ExecutionContext, Future}
 /**
  * GraphQLリゾルバー用のコンテキスト
  *
- * @param userAccountUseCase
- *   ユーザーアカウントのユースケース
+ * @param createUserAccountUseCase
+ *   ユーザーアカウント作成専用のユースケース
  * @param zioRuntime
  *   ZIOランタイム
  * @param ec
  *   ExecutionContext
  */
 case class ResolverContext(
-  userAccountUseCase: UserAccountUseCase,
+  createUserAccountUseCase: CreateUserAccountUseCase,
   zioRuntime: Runtime[Any]
 )(implicit ec: ExecutionContext) {
 

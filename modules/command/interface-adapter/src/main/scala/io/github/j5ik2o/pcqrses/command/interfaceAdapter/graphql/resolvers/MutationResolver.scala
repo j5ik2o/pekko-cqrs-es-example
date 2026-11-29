@@ -35,8 +35,8 @@ trait MutationResolver extends TypeDefinitions {
               scala.concurrent.Future.failed(ValidationError(errors.toList))
             case Right((userAccountName, emailAddress)) =>
               ctx.ctx.runZioTask(
-                ctx.ctx.userAccountUseCase
-                  .createUserAccount(userAccountName, emailAddress)
+                ctx.ctx.createUserAccountUseCase
+                  .execute(userAccountName, emailAddress)
                   .mapBoth(
                     // CommandErrorを使用してコマンド実行エラーを返す
                     error =>
