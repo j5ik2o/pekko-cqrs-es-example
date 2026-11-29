@@ -11,10 +11,10 @@ import io.github.j5ik2o.pcqrses.command.domain.users.{
   UserAccountName
 }
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.users.{
-  UserAccountEvent_Envelope,
   UserAccountEvent_Created_V1,
-  UserAccountEvent_Renamed_V1,
-  UserAccountEvent_Deleted_V1
+  UserAccountEvent_Deleted_V1,
+  UserAccountEvent_Envelope,
+  UserAccountEvent_Renamed_V1
 }
 import org.scalatest.funsuite.AnyFunSuiteLike
 import org.scalatest.matchers.should.Matchers
@@ -34,8 +34,10 @@ class UserAccountEventSerializerSpec extends AnyFunSuiteLike with Matchers {
     val email = EmailAddress("taro.yamada@example.com")
     val occurredAt = DateTime.fromSecondsAndNanos(1710000000L, 123456789)
 
-    serializer.manifest(UserAccountEvent.Created_V1(id, entityId, name, email, occurredAt)) shouldBe "Envelope"
-    serializer.manifest(UserAccountEvent.Renamed_V1(id, entityId, name, name, occurredAt)) shouldBe "Envelope"
+    serializer.manifest(
+      UserAccountEvent.Created_V1(id, entityId, name, email, occurredAt)) shouldBe "Envelope"
+    serializer.manifest(
+      UserAccountEvent.Renamed_V1(id, entityId, name, name, occurredAt)) shouldBe "Envelope"
     serializer.manifest(UserAccountEvent.Deleted_V1(id, entityId, occurredAt)) shouldBe "Envelope"
   }
 

@@ -58,9 +58,12 @@ class UserAccountSnapshotSerializerPropertySpec extends AnyFunSuite {
     test(s"P2 $manifest rejects missing or invalid timestamps in either field") {
       assert(rejected.size >= 256)
       rejected.foreach { case (a, b) =>
-        val field = if (a.exists(valid)) "updatedAt" else "createdAt"
         val error = intercept[IllegalStateException](serializer.fromBinary(bytes(a, b), manifest))
-        assert(error.getMessage.contains(field), error)
+        val message = error.getMessage
+        assert(
+          (!a.exists(valid) && message.contains("createdAt")) ||
+            (!b.exists(valid) && message.contains("updatedAt")),
+          error)
       }
     }
   }

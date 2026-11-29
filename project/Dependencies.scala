@@ -82,6 +82,7 @@ object Dependencies {
   }
 
   object scalameta {
+    val toolkit = "org.scalameta" %% "scalameta" % "4.17.3"
     val munit = "org.scalameta" %% "munit" % "1.0.0"
   }
 

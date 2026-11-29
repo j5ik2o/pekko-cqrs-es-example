@@ -13,8 +13,9 @@ class UserAccountReadModelUpdaterTimeSpec extends AnyFunSuite {
 
   private def checkOverflow(i: Instant): Unit =
     events(dateTime(i)).foreach { event =>
-      withClue((event, i))(
-        intercept[IllegalArgumentException](UserAccountReadModelUpdater.occurredAtTimestamp(event)))
+      val error =
+        intercept[IllegalArgumentException](UserAccountReadModelUpdater.occurredAtTimestamp(event))
+      assert(error.getMessage.contains(i.toString), (event, error))
     }
 
   test("R7 the second New York 01:30 keeps the later instant and all nanoseconds") {
@@ -26,7 +27,7 @@ class UserAccountReadModelUpdaterTimeSpec extends AnyFunSuite {
   }
 
   test("P6 SQL timestamp conversion preserves every representable instant and rejects overflow") {
-    val (fits, overflow) = instants.partition(i => millis(i).isValidLong)
+    val (fits, overflow) = instants.partition(i => (BigInt(i.getEpochSecond) * 1000).isValidLong)
     assert(fits.size >= 8 && overflow.size >= 8)
     fits.foreach(checkTimestamp)
     overflow.foreach(checkOverflow)

@@ -99,7 +99,8 @@ lazy val commandDomain = (project in file("modules/command/domain"))
   .settings(
     name := "command-domain",
     libraryDependencies ++= Seq(
-      apache.commonsLang3
+      apache.commonsLang3,
+      scalameta.toolkit % Test
     )
   )
   .dependsOn(infrastructure)
@@ -479,6 +480,7 @@ lazy val root = (project in file("."))
     )
   )
   .aggregate(
+    commandInterfaceAdapterEventSerializer,
     commandDomain,
     commandUseCase,
     commandInterfaceAdapter,

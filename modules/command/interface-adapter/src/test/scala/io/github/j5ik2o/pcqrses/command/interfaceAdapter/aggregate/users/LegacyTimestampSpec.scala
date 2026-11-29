@@ -1,7 +1,9 @@
 package io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users
 
 import io.github.j5ik2o.pcqrses.command.domain.users.UserAccountEvent
+import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.users.*
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import java.time.ZoneId
 import java.util.HexFormat
 import scala.io.Source
@@ -23,13 +25,35 @@ class LegacyTimestampSpec extends AnyFunSuite {
         sys.props("java.class.path"),
         LegacyTimestampReader.getClass.getName.stripSuffix("$"),
         reader
-      ).redirectErrorStream(true).start()
-      val output = Using.resource(Source.fromInputStream(process.getInputStream))(_.mkString)
-      assert(process.waitFor() == 0, output)
+      ).inheritIO().start()
+      try {
+        assert(process.waitFor(5, TimeUnit.MINUTES), s"$reader reader timed out")
+        assert(process.exitValue() == 0, s"$reader reader failed (see child JVM output)")
+      } finally if (process.isAlive) process.destroyForcibly()
     }
 }
 
 object LegacyTimestampReader {
+  private def storedTimes(kind: String, bytes: Array[Byte]): Vector[(Long, Int)] = {
+    val times = if (kind.startsWith("event-")) {
+      val envelope = UserAccountEvent_Envelope.parseFrom(bytes)
+      val payload = envelope.payload.toByteArray
+      val timestamp = envelope.eventTypeName match {
+        case "UserAccountEvent.Created" => UserAccountEvent_Created_V1.parseFrom(payload).occurredAt
+        case "UserAccountEvent.Renamed" => UserAccountEvent_Renamed_V1.parseFrom(payload).occurredAt
+        case "UserAccountEvent.Deleted" => UserAccountEvent_Deleted_V1.parseFrom(payload).occurredAt
+      }
+      Vector(timestamp)
+    } else {
+      UserAccountSnapshot.parseFrom(bytes).state match {
+        case UserAccountSnapshot.State.Created(s) => Vector(s.createdAt, s.updatedAt)
+        case UserAccountSnapshot.State.Deleted(s) => Vector(s.createdAt, s.updatedAt)
+        case state => sys.error(s"Unexpected legacy snapshot $state")
+      }
+    }
+    times.map(_.get).map(t => (t.seconds, t.nanos))
+  }
+
   def main(args: Array[String]): Unit = {
     require(ZoneId.systemDefault.getId == args(0))
     val events = new UserAccountEventSerializer
@@ -53,6 +77,20 @@ object LegacyTimestampReader {
         Using.resource(Source.fromResource(file))(_.getLines().toVector.map(_.split("\t", -1)))
       require(rows.size == (if (writer == "UTC") 168 else 174), file)
       rows.grouped(6).foreach(group => require(group.map(_(3)) == shapes, file))
+      if (writer == "UTC") {
+        val overlap = rows.filter(_(2) == "inst:overlap-2nd@America/New_York")
+        val later = "1793514600:0"
+        val created = "1780315200:0"
+        require(overlap.map(_(3)) == shapes, "Missing UTC second-overlap examples")
+        require(
+          overlap.map(_(6)) == Vector(
+            later,
+            later,
+            later,
+            s"$later;$later",
+            s"$created;$later",
+            s"$created;$later"))
+      }
       rows.foreach { row =>
         require(row.length == 11 && row(0) == "row" && row(1) == writer, file)
         val kind = row(3)
@@ -61,6 +99,9 @@ object LegacyTimestampReader {
           val fields = value.split(":")
           (fields(0).toLong, fields(1).toInt)
         }
+        require(
+          storedTimes(kind, bytes) == expected,
+          s"$file ${row(2)} $kind: TSV and protobuf disagree")
         val result = Try {
           val (times, rewritten) = if (kind.startsWith("event-")) {
             val event = events.fromBinary(bytes, "Envelope").asInstanceOf[UserAccountEvent]

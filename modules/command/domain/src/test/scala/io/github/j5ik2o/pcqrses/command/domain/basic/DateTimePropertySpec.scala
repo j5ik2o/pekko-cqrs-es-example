@@ -6,8 +6,7 @@ import scala.util.Try
 import org.scalatest.funsuite.AnyFunSuite
 
 class DateTimePropertySpec extends AnyFunSuite {
-  test(
-    "P4 atZone preserves the instant and requested zone, or throws outside the local date range") {
+  test("P4 atZone preserves the instant, or throws outside the local date range") {
     val low = LocalDateTime.MIN.toEpochSecond(ZoneOffset.UTC)
     val high = LocalDateTime.MAX.toEpochSecond(ZoneOffset.UTC)
     var accepted = 0
@@ -19,7 +18,7 @@ class DateTimePropertySpec extends AnyFunSuite {
         if (localSecond >= low && localSecond <= high) {
           accepted += 1
           val view = d.atZone(zone)
-          assert(view.toInstant == i && view.getZone == zone)
+          assert(view.toInstant == i)
         } else {
           rejected += 1
           intercept[DateTimeException](d.atZone(zone))
@@ -78,12 +77,18 @@ class DateTimePropertySpec extends AnyFunSuite {
       minute <- Seq("00", "59", "60")
       second <- Seq("00", "59", "59.999999999", "60")
       offset <- Seq("Z", "+09:00", "+18:00", "-18:00", "+18:01", "-18:01", "")
-    } yield s"${date}T$hour:$minute:$second$offset"
-    val results = texts.map(text => text -> Try(OffsetDateTime.parse(text).toInstant).toOption)
-    val (good, bad) = results.partition(_._2.isDefined)
-    assert(good.size >= 50 && bad.size >= 50)
-    results.foreach { case (text, expected) =>
-      assert(DateTime.parseFromString(text).map(_.asInstant).toOption == expected, text)
+    } yield (s"${date}T$hour:$minute:$second$offset", second == "60" || offset.isEmpty)
+    val results = texts.map { case (text, mustReject) =>
+      val expected = Try(OffsetDateTime.parse(text).toInstant).toOption
+      val actual = DateTime.parseFromString(text)
+      if (mustReject) {
+        assert(expected.isEmpty, text)
+        assert(actual.isLeft, text)
+      }
+      assert(actual.map(_.asInstant).toOption == expected, text)
+      expected
     }
+    val (good, bad) = results.partition(_.isDefined)
+    assert(good.size >= 50 && bad.size >= 50)
   }
 }

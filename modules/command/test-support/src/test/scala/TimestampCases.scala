@@ -35,21 +35,25 @@ object TimestampCases {
         }
     }
 
-  val localLimits = for {
+  private val localLimits = for {
     offset <- Vector("Z", "+09:18:59", "-04:56:02", "+14:00", "-18:00", "+18:00")
     local <- Vector(LocalDateTime.MIN, LocalDateTime.MAX)
   } yield local.toInstant(ZoneOffset.of(offset))
 
-  val milliLimits = Vector(
+  private val milliLimits = Vector(
     Instant.ofEpochMilli(Long.MinValue),
     Instant.ofEpochMilli(Long.MaxValue).plusNanos(999999))
+  private val sqlLimits = Vector(
+    Instant.ofEpochSecond(Long.MinValue / 1000L),
+    Instant.ofEpochSecond(Long.MaxValue / 1000L, maxNano))
   private val protoLimits =
     Vector(Instant.parse("0001-01-01T00:00:00Z"), Instant.parse("9999-12-31T23:59:59.999999999Z"))
-  val edges = transitions ++ (localLimits ++ milliLimits ++ protoLimits).flatMap { i =>
-    Vector(i.minusSeconds(1), i.minusNanos(1), i, i.plusNanos(1), i.plusSeconds(1))
-  } ++ Vector(Instant.MIN, Instant.MAX, Instant.EPOCH, Instant.EPOCH.minusNanos(1))
+  private val edges =
+    transitions ++ (localLimits ++ milliLimits ++ sqlLimits ++ protoLimits).flatMap { i =>
+      Vector(i.minusSeconds(1), i.minusNanos(1), i, i.plusNanos(1), i.plusSeconds(1))
+    } ++ Vector(Instant.MIN, Instant.MAX, Instant.EPOCH, Instant.EPOCH.minusNanos(1))
 
-  val instants = {
+  val instants: Vector[Instant] = {
     val rng = new Random(seed)
     edges ++ Vector.fill(256)(
       Instant.ofEpochSecond(rng.nextLong(minSecond, maxSecond + 1), rng.nextInt(maxNano + 1)))
@@ -80,10 +84,10 @@ object TimestampCases {
   }
 
   def dateTime(i: Instant): DateTime = DateTime.fromSecondsAndNanos(i.getEpochSecond, i.getNano)
-  val name = UserAccountName(FirstName("Taro"), LastName("Yamada"))
-  val newName = UserAccountName(FirstName("Jiro"), LastName("Yamada"))
-  val id = UserAccountId.generate()
-  val email = EmailAddress("taro@example.com")
+  val name: UserAccountName = UserAccountName(FirstName("Taro"), LastName("Yamada"))
+  val newName: UserAccountName = UserAccountName(FirstName("Jiro"), LastName("Yamada"))
+  val id: UserAccountId = UserAccountId.generate()
+  val email: EmailAddress = EmailAddress("taro@example.com")
 
   def events(at: DateTime): Vector[UserAccountEvent] = {
     val (user, created) = UserAccount(id, name, email, at)
