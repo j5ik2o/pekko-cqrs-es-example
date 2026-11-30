@@ -285,8 +285,8 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
   }
 
   private class Account(kit: ActorTestKit) {
-    val id = UserAccountId.generate()
-    val pid = UserAccountAggregate.persistenceId(id).asString
+    val id: UserAccountId = UserAccountId.generate()
+    val pid: String = UserAccountAggregate.persistenceId(id).asString
     private var actor: ActorRef[Command] = kit.spawn(UserAccountAggregate(id))
     private val created = kit.createTestProbe[CreateReply]()
     private val renamed = kit.createTestProbe[RenameReply]()
