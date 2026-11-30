@@ -36,11 +36,10 @@ class LegacyTimestampSpec extends AnyFunSuite {
           val exitCode = process.exitValue()
           if (exitCode != 0)
             fail(s"$reader reader exited with code $exitCode\n$childOutput")
-        } finally {
+        } finally
           if (process.isAlive) {
             process.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
           }
-        }
       } finally Files.deleteIfExists(output)
     }
 }
