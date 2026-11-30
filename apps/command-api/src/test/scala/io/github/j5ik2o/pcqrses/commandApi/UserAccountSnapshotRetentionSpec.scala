@@ -37,7 +37,10 @@ import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 object UserAccountSnapshotRetentionSpec {
-  private[commandApi] case class Decoded(kind: String, id: UserAccountId, name: Option[UserAccountName])
+  private[commandApi] case class Decoded(
+    kind: String,
+    id: UserAccountId,
+    name: Option[UserAccountName])
 
   // 公開 Stop を確認し、基表と GSI を検査した後から、再起動後の最初の Get 応答までを記録する。
   // デコードされた行とその区間は分かるが、個々のイベントへの applyEvent 呼び出しは観測しない。
@@ -61,9 +64,10 @@ object UserAccountSnapshotRetentionSpec {
           target = None
           (reply, decoded.toVector)
         }
-      } finally synchronized {
-        target = None
-      }
+      } finally
+        synchronized {
+          target = None
+        }
     }
   }
 }
@@ -75,8 +79,8 @@ class RetentionObservedEventSerializer extends UserAccountEventSerializer {
     val event = super.fromBinary(bytes, manifest)
     val decoded = event.asInstanceOf[UserAccountEvent] match {
       case Created_V1(_, id, name, _, _) => Decoded("Created_V1", id, Some(name))
-      case Renamed_V1(_, id, _, name, _)  => Decoded("Renamed_V1", id, Some(name))
-      case Deleted_V1(_, id, _)         => Decoded("Deleted_V1", id, None)
+      case Renamed_V1(_, id, _, name, _) => Decoded("Renamed_V1", id, Some(name))
+      case Deleted_V1(_, id, _) => Decoded("Deleted_V1", id, None)
     }
     RecoveryDecodes.record(decoded)
     event
@@ -90,18 +94,18 @@ class RetentionObservedSnapshotSerializer extends UserAccountSnapshotSerializer 
     val snapshot = super.fromBinary(bytes, manifest)
     val decoded = snapshot.asInstanceOf[UserAccountAggregateState] match {
       case NotCreated(id) => Decoded("NotCreated", id, None)
-      case Created(user)  => Decoded("Created", user.id, Some(user.name))
-      case Deleted(user)  => Decoded("Deleted", user.id, Some(user.name))
+      case Created(user) => Decoded("Created", user.id, Some(user.name))
+      case Deleted(user) => Decoded("Deleted", user.id, Some(user.name))
     }
     RecoveryDecodes.record(decoded)
     snapshot
   }
 }
 
-/** PPD_SNAPSHOT_RETENTION_IT=true で実行する。
-  * tools/dynamodb-setup の Journal、JournalHead、Snapshot 定義で、専用の DynamoDB Local に空のテーブルを作る。
-  * command-api の journal / snapshot の接続先を同じループバック URL に設定する。
-  */
+/**
+ * PPD_SNAPSHOT_RETENTION_IT=true で実行する。 tools/dynamodb-setup の Journal、JournalHead、Snapshot 定義で、専用の
+ * DynamoDB Local に空のテーブルを作る。 command-api の journal / snapshot の接続先を同じループバック URL に設定する。
+ */
 class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Eventually {
   import UserAccountSnapshotRetentionSpec.{Decoded, RecoveryDecodes}
 
@@ -136,7 +140,8 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
       tables.foreach { table =>
         withClue(s"試験専用の空テーブル $table: ") {
           db.scan(ScanRequest.builder().tableName(table).limit(1).consistentRead(true).build())
-            .items().asScala shouldBe empty
+            .items()
+            .asScala shouldBe empty
         }
       }
     }
@@ -145,20 +150,35 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
 
     private def baseRows(table: String, pid: String): Vector[Row] =
       db.scanPaginator(
-        ScanRequest.builder().tableName(table).consistentRead(true)
+        ScanRequest
+          .builder()
+          .tableName(table)
+          .consistentRead(true)
           .filterExpression("#pid = :pid")
           .expressionAttributeNames(Map("#pid" -> "persistence-id").asJava)
           .expressionAttributeValues(Map(":pid" -> AttributeValue.fromS(pid)).asJava)
           .build()
-      ).items().iterator().asScala.toVector.sortBy(sequenceNr)
+      ).items()
+        .iterator()
+        .asScala
+        .toVector
+        .sortBy(sequenceNr)
 
-    def assertJournal(pid: String, last: Int): Unit = withClue(s"$pid Journal/JournalHead at $last: ") {
-      baseRows(journalTable, pid).map(sequenceNr) shouldBe (1 to last).toVector
-      val head = db.getItem(GetItemRequest.builder().tableName(headTable).consistentRead(true)
-        .key(Map("persistence-id" -> AttributeValue.fromS(pid)).asJava).build()).item()
-      head.asScala should not be empty
-      sequenceNr(head) shouldBe last
-    }
+    def assertJournal(pid: String, last: Int): Unit =
+      withClue(s"$pid Journal/JournalHead at $last: ") {
+        baseRows(journalTable, pid).map(sequenceNr) shouldBe (1 to last).toVector
+        val head = db
+          .getItem(
+            GetItemRequest
+              .builder()
+              .tableName(headTable)
+              .consistentRead(true)
+              .key(Map("persistence-id" -> AttributeValue.fromS(pid)).asJava)
+              .build())
+          .item()
+        head.asScala should not be empty
+        sequenceNr(head) shouldBe last
+      }
 
     def assertSnapshots(pid: String, at: Int, expected: Vector[Int]): Unit = {
       val actual = baseRows(snapshotTable, pid).map(sequenceNr)
@@ -168,31 +188,46 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
     }
 
     def event(pid: String, at: Int): UserAccountEvent = {
-      val row = baseRows(journalTable, pid).find(sequenceNr(_) == at).getOrElse(
-        fail(s"$pid Journal 行 $at がない"))
-      serialization.deserialize(row.get("message").b().asByteArray(), classOf[PersistentRepr])
-        .get.payload.asInstanceOf[UserAccountEvent]
+      val row = baseRows(journalTable, pid)
+        .find(sequenceNr(_) == at)
+        .getOrElse(fail(s"$pid Journal 行 $at がない"))
+      serialization
+        .deserialize(row.get("message").b().asByteArray(), classOf[PersistentRepr])
+        .get
+        .payload
+        .asInstanceOf[UserAccountEvent]
     }
 
     private def snapshotRow(pid: String, at: Int): Row =
-      baseRows(snapshotTable, pid).find(sequenceNr(_) == at).getOrElse(
-        fail(s"$pid Snapshot 行 $at がない"))
+      baseRows(snapshotTable, pid)
+        .find(sequenceNr(_) == at)
+        .getOrElse(fail(s"$pid Snapshot 行 $at がない"))
 
     def snapshot(pid: String, at: Int): UserAccountAggregateState =
-      serialization.deserialize(snapshotRow(pid, at).get("snapshot").b().asByteArray(), classOf[Snapshot])
-        .get.data.asInstanceOf[UserAccountAggregateState]
+      serialization
+        .deserialize(snapshotRow(pid, at).get("snapshot").b().asByteArray(), classOf[Snapshot])
+        .get
+        .data
+        .asInstanceOf[UserAccountAggregateState]
 
     def removeLatestAt4000(pid: String): Unit = {
       val row = snapshotRow(pid, 4000)
       row.get("persistence-id").s() shouldBe pid
       sequenceNr(row) shouldBe 4000
       // ID と番号を確かめたスナップショット1行だけを取り除く。
-      db.deleteItem(DeleteItemRequest.builder().tableName(snapshotTable)
-        .key(Map("pkey" -> row.get("pkey"), "skey" -> row.get("skey")).asJava).build())
+      db.deleteItem(
+        DeleteItemRequest
+          .builder()
+          .tableName(snapshotTable)
+          .key(Map("pkey" -> row.get("pkey"), "skey" -> row.get("skey")).asJava)
+          .build())
     }
 
     private def indexQuery(table: String, index: String, pid: String): QueryRequest.Builder =
-      QueryRequest.builder().tableName(table).indexName(index)
+      QueryRequest
+        .builder()
+        .tableName(table)
+        .indexName(index)
         .keyConditionExpression("#pid = :pid")
         .expressionAttributeNames(Map("#pid" -> "persistence-id").asJava)
         .expressionAttributeValues(Map(":pid" -> AttributeValue.fromS(pid)).asJava)
@@ -227,7 +262,8 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
         .keyConditionExpression("#pid = :pid AND #seq BETWEEN :first AND :last")
         .expressionAttributeNames(Map("#pid" -> "persistence-id", "#seq" -> "sequence-nr").asJava)
         .expressionAttributeValues(
-          Map(":pid" -> AttributeValue.fromS(pid),
+          Map(
+            ":pid" -> AttributeValue.fromS(pid),
             ":first" -> AttributeValue.fromN(first.toString),
             ":last" -> AttributeValue.fromN(last.toString)).asJava)
         .build()
@@ -284,7 +320,7 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
 
     def user(): UserAccount = get() match {
       case GetSucceeded(user) => user
-      case other              => fail(s"$pid Get: $other")
+      case other => fail(s"$pid Get: $other")
     }
 
     def stop(): Unit = {
@@ -315,7 +351,12 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
     }
     store.snapshot(account.pid, 1000) match {
       case Deleted(user) =>
-        fields(user) shouldBe (before.id, name(999), before.emailAddress, before.createdAt, deletedAt)
+        fields(user) shouldBe (
+          before.id,
+          name(999),
+          before.emailAddress,
+          before.createdAt,
+          deletedAt)
       case other => fail(s"Delete 境界の Snapshot 1000番: $other")
     }
     account.get() shouldBe GetNotFoundFailed(account.id)
@@ -323,7 +364,8 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
     store.awaitLatestSnapshot(account.pid, 1000)
     store.awaitJournalRange(account.pid, 1, 1000)
     account.recover() shouldBe (
-      GetNotFoundFailed(account.id), Vector(Decoded("Deleted", account.id, Some(name(999)))))
+      GetNotFoundFailed(account.id),
+      Vector(Decoded("Deleted", account.id, Some(name(999)))))
     account.stop()
     info("Delete 境界 1000: Deleted_V1、Deleted Snapshot、再起動時のイベントデコード0件")
     account.pid
@@ -355,33 +397,44 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
     info(s"Snapshot $latest から再起動。デコードしたイベントは ${latest + 1}..4001")
   }
 
-  test("UserAccountAggregate saves every 1000 events, retains two generations and recovers from both") {
-    assume(sys.env.get("PPD_SNAPSHOT_RETENTION_IT").contains("true"),
+  test(
+    "UserAccountAggregate saves every 1000 events, retains two generations and recovers from both") {
+    assume(
+      sys.env.get("PPD_SNAPSHOT_RETENTION_IT").contains("true"),
       "set PPD_SNAPSHOT_RETENTION_IT=true with isolated DynamoDB Local tables")
 
     val appConfig = ConfigFactory.load()
     val endpointKey = "dynamo-db-client.endpoint"
     val endpoint = URI.create(appConfig.getString(s"$journalPlugin.$endpointKey"))
-    assert(endpoint.getScheme == "http" && endpoint.getHost == "127.0.0.1" && endpoint.getPort > 0,
+    assert(
+      endpoint.getScheme == "http" && endpoint.getHost == "127.0.0.1" && endpoint.getPort > 0,
       "DynamoDB Local に 127.0.0.1 の専用ポートを指定する")
-    require(URI.create(appConfig.getString(s"$snapshotPlugin.$endpointKey")) == endpoint,
+    require(
+      URI.create(appConfig.getString(s"$snapshotPlugin.$endpointKey")) == endpoint,
       "Journal と Snapshot に同じ DynamoDB Local を指定する")
     val access = List("FAKE", "264").mkString
     val secret = List("FAKE", "Retention").mkString
     val overrides = Map(
       "pekko.actor.provider" -> "local",
       "pekko.cluster.enabled" -> "false",
-      "pekko.actor.serializers.user-account-event" -> classOf[RetentionObservedEventSerializer].getName,
-      "pekko.actor.serializers.user-account-snapshot" -> classOf[RetentionObservedSnapshotSerializer].getName
+      "pekko.actor.serializers.user-account-event" -> classOf[
+        RetentionObservedEventSerializer].getName,
+      "pekko.actor.serializers.user-account-snapshot" -> classOf[
+        RetentionObservedSnapshotSerializer].getName
     ) ++ Vector(journalPlugin, snapshotPlugin).flatMap { plugin =>
-      Vector(s"$plugin.dynamo-db-client.access-key-id" -> access,
+      Vector(
+        s"$plugin.dynamo-db-client.access-key-id" -> access,
         s"$plugin.dynamo-db-client.secret-access-key" -> secret)
     }
     val config = overrides.foldLeft(appConfig) { case (current, (key, value)) =>
       current.withValue(key, ConfigValueFactory.fromAnyRef(value))
     }
-    val db = DynamoDbClient.builder().endpointOverride(endpoint).region(Region.AP_NORTHEAST_1)
-      .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(access, secret)))
+    val db = DynamoDbClient
+      .builder()
+      .endpointOverride(endpoint)
+      .region(Region.AP_NORTHEAST_1)
+      .credentialsProvider(
+        StaticCredentialsProvider.create(AwsBasicCredentials.create(access, secret)))
       .overrideConfiguration(_.apiCallTimeout(Duration.ofSeconds(5)))
       .build()
     try {
@@ -413,9 +466,15 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
         val otherPid = checkDeleteBoundary(kit, store)
         val checkpoints = Map(
           1001 -> Vector(1000),
-          1999 -> Vector(1000), 2000 -> Vector(1000, 2000), 2001 -> Vector(1000, 2000),
-          2999 -> Vector(1000, 2000), 3000 -> Vector(2000, 3000), 3001 -> Vector(2000, 3000),
-          3999 -> Vector(2000, 3000), 4000 -> Vector(3000, 4000), 4001 -> Vector(3000, 4000)
+          1999 -> Vector(1000),
+          2000 -> Vector(1000, 2000),
+          2001 -> Vector(1000, 2000),
+          2999 -> Vector(1000, 2000),
+          3000 -> Vector(2000, 3000),
+          3001 -> Vector(2000, 3000),
+          3999 -> Vector(2000, 3000),
+          4000 -> Vector(3000, 4000),
+          4001 -> Vector(3000, 4000)
         )
         for (at <- 1001 to 4001) {
           if (at == 3000 || at == 4000) {
