@@ -16,16 +16,19 @@ import org.apache.pekko.actor.typed.scaladsl.Behaviors
 
 object UserAccountAggregate {
 
+  private val SnapshotInterval: Int = 1000
+
   private def handleNotCreated(
     state: UserAccountAggregateState.NotCreated,
     effector: PersistenceEffector[UserAccountAggregateState, UserAccountEvent, Command])
     : Behavior[Command] = Behaviors.receiveMessagePartial {
     case Create(id, name, emailAddress, replyTo) if state.id == id =>
       val (newState, event) = UserAccount(id, name, emailAddress, DateTime.now())
+      val next: UserAccountAggregateState.Created = UserAccountAggregateState.Created(newState)
       effector
-        .persistEvent(event) { _ =>
+        .persistEventWithSnapshot(event, next) { _ =>
           replyTo ! CreateSucceeded(id)
-          handleCreated(UserAccountAggregateState.Created(newState), effector)
+          handleCreated(next, effector)
         }
     case Get(id, replyTo) if state.id == id =>
       replyTo ! GetNotFoundFailed(id)
@@ -45,9 +48,10 @@ object UserAccountAggregate {
             replyTo ! RenameFailed(id, reason)
             Behaviors.same
           case Right((newUser, event)) =>
-            effector.persistEvent(event) { _ =>
+            val next: UserAccountAggregateState.Created = state.copy(user = newUser)
+            effector.persistEventWithSnapshot(event, next) { _ =>
               replyTo ! RenameSucceeded(id)
-              handleCreated(state.copy(user = newUser), effector)
+              handleCreated(next, effector)
             }
         }
       case Delete(id, replyTo) if state.user.id == id =>
@@ -56,9 +60,10 @@ object UserAccountAggregate {
             replyTo ! DeleteFailed(id, reason)
             Behaviors.same
           case Right((newUser, event)) =>
-            effector.persistEvent(event) { _ =>
+            val next: UserAccountAggregateState.Deleted = UserAccountAggregateState.Deleted(newUser)
+            effector.persistEventWithSnapshot(event, next) { _ =>
               replyTo ! DeleteSucceeded(id)
-              handleDeleted(UserAccountAggregateState.Deleted(newUser), effector)
+              handleDeleted(next, effector)
             }
         }
       case Get(id, replyTo) if state.user.id == id =>
@@ -97,8 +102,8 @@ object UserAccountAggregate {
         applyEvent = (state, event) => state.applyEvent(event)
       )
       .withPersistenceMode(PersistenceMode.Persisted)
-      .withSnapshotCriteria(SnapshotCriteria.every(1000))
-      .withRetentionCriteria(RetentionCriteria.snapshotEvery(2))
+      .withSnapshotCriteria(SnapshotCriteria.every(SnapshotInterval))
+      .withRetentionCriteria(RetentionCriteria.snapshotEvery(SnapshotInterval, keepNSnapshots = 2))
     Behaviors.setup[Command] { implicit ctx =>
       PersistenceEffector
         .fromConfig[UserAccountAggregateState, UserAccountEvent, Command](
