@@ -2,7 +2,8 @@ package io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users
 
 import io.github.j5ik2o.pcqrses.command.domain.users.UserAccountEvent
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence.users.*
-import java.nio.file.Path
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
 import java.util.concurrent.TimeUnit
 import java.time.ZoneId
 import java.util.HexFormat
@@ -15,21 +16,32 @@ class LegacyTimestampSpec extends AnyFunSuite {
     test(s"R4 $reader reads and rewrites all 864 legacy messages unchanged") {
       // A separate JVM keeps concurrent suites' default zones intact.
       val java = Path.of(sys.props("java.home"), "bin", "java").toString
-      val process = new ProcessBuilder(
-        java,
-        s"-Duser.timezone=$reader",
-        "-Djacoco-agent.destfile=" + sys.props.getOrElse(
-          "jacoco-agent.destfile",
-          "target/jacoco.exec"),
-        "-cp",
-        sys.props("java.class.path"),
-        LegacyTimestampReader.getClass.getName.stripSuffix("$"),
-        reader
-      ).inheritIO().start()
+      val output = Files.createTempFile("legacy-timestamp-reader-", ".log")
+      def childOutput: String = new String(Files.readAllBytes(output), UTF_8)
       try {
-        assert(process.waitFor(5, TimeUnit.MINUTES), s"$reader reader timed out")
-        assert(process.exitValue() == 0, s"$reader reader failed (see child JVM output)")
-      } finally if (process.isAlive) process.destroyForcibly()
+        val process = new ProcessBuilder(
+          java,
+          s"-Duser.timezone=$reader",
+          "-Djacoco-agent.destfile=" + sys.props.getOrElse(
+            "jacoco-agent.destfile",
+            "target/jacoco.exec"),
+          "-cp",
+          sys.props("java.class.path"),
+          LegacyTimestampReader.getClass.getName.stripSuffix("$"),
+          reader
+        ).redirectErrorStream(true).redirectOutput(output.toFile).start()
+        try {
+          if (!process.waitFor(5, TimeUnit.MINUTES))
+            fail(s"$reader reader timed out\n$childOutput")
+          val exitCode = process.exitValue()
+          if (exitCode != 0)
+            fail(s"$reader reader exited with code $exitCode\n$childOutput")
+        } finally {
+          if (process.isAlive) {
+            process.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
+          }
+        }
+      } finally Files.deleteIfExists(output)
     }
 }
 

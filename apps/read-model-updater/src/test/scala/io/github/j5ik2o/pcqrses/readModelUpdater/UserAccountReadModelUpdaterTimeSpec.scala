@@ -16,7 +16,9 @@ class UserAccountReadModelUpdaterTimeSpec extends AnyFunSuite {
   private def checkOverflow(i: Instant): Unit =
     events(dateTime(i)).foreach { event =>
       Try(UserAccountReadModelUpdater.occurredAtTimestamp(event)) match {
-        case Failure(e: IllegalArgumentException) => assert(e.getMessage.contains(i.toString), e)
+        case Failure(e: IllegalArgumentException) =>
+          val message = Option(e.getMessage).getOrElse("")
+          assert(message.contains("occurredAt") && message.contains("out of range"), e)
         case Failure(e) => throw e
         case Success(ts) =>
           fail(s"Expected overflow for $i, got getTime=${ts.getTime}, toInstant=${ts.toInstant}")

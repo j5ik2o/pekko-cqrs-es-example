@@ -18,8 +18,13 @@ class TimeZoneDependencySpec extends AnyFunSuite {
       case Seq("TimeZone", ".", "getDefault", _*) => true
       case Seq("Clock", ".", "systemDefaultZone", _*) => true
       case Seq("Calendar", ".", "getInstance", _*) => true
-      case Seq(owner, ".", "now", "(", ")") =>
-        Set("ZonedDateTime", "OffsetDateTime", "LocalDate", "LocalTime").contains(owner)
+      case Seq(owner, ".", "now", suffix @ _*)
+          if Set("ZonedDateTime", "OffsetDateTime", "LocalDate", "LocalTime").contains(owner) =>
+        suffix match {
+          case Seq("(", ")", _*) => true
+          case Seq("(" | "{", _*) => false
+          case _ => true
+        }
       case _ => false
     }
     tokens.indices
@@ -39,8 +44,10 @@ class TimeZoneDependencySpec extends AnyFunSuite {
                    |val b = OffsetDateTime.now()
                    |val c = LocalTime.now()
                    |val d = LocalDate /* clock */ .now()
-                   |val e = Calendar.getInstance()""".stripMargin
-    assert(forbiddenLines(sample) == Vector(4, 5, 6, 7, 8))
+                   |val e = Calendar.getInstance()
+                   |val explicitBlock = ZonedDateTime.now { clock }
+                   |val f = ZonedDateTime.now""".stripMargin
+    assert(forbiddenLines(sample) == Vector(4, 5, 6, 7, 8, 10))
   }
 
   test("T0' command and read-model sources require an explicit zone") {
