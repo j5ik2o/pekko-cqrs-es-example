@@ -210,9 +210,9 @@ docker compose -f docker-compose-common.yml -f docker-compose-local.yml down -v
 ./scripts/run-single.sh up
 ```
 
-### PPD 1.2.0 と Effector 0.8.16 の検証
+### PPD 2.0.0 と Effector 0.9.0 の検証
 
-標準ビルドは Maven Central の公開版 PPD 1.2.0 と `pekko-persistence-effector` 0.8.16 を使用します。Effector 0.8.16 は Scala 3.7.2 でビルドされているため、このリポジトリも Scala 3.7.2 を使います。
+標準ビルドは Maven Central の公開版 PPD 2.0.0 と `pekko-persistence-effector` 0.9.0 を使用します。Effector 0.9.0 は Scala 3.7.4 でビルドされているため、このリポジトリも Scala 3.7.4 を使います。
 Java 21、sbt、protoc、Docker、AWS CLI、Python 3 が必要です。
 
 ```bash
@@ -265,12 +265,12 @@ PPD は id を `-` で分け、1番目の要素とシャード番号から `pkey
 ## 技術スタック
 
 ### コア技術
-- **言語**: Scala 3.7.2
+- **言語**: Scala 3.7.4
 - **ビルドツール**: SBT 1.11.6
-- **アクターフレームワーク**: Apache Pekko 1.1.3 (型付きアクター、永続化、クラスター)
+- **アクターフレームワーク**: Apache Pekko 2.0.0 (型付きアクター、永続化、クラスター)
 
 ### データストア
-- **イベントストア**: DynamoDB (`pekko-persistence-dynamodb` 1.2.0 + LocalStack)
+- **イベントストア**: DynamoDB (`pekko-persistence-dynamodb` 2.0.0 + LocalStack)
 - **Read Model**: PostgreSQL 16 + Slick 3.6.1
 
 ### API & シリアライゼーション

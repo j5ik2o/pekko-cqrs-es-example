@@ -19,7 +19,7 @@ export AWS_DEFAULT_REGION=ap-northeast-1
 export PORT=50503
 export HOST=localhost
 export ENDPOINT_URL=http://${HOST}:${PORT}
-export SCALA_VERSION=3.7.2
+export SCALA_VERSION=3.7.4
 export PROJECT_NAME=read-model-updater
 
 # Lambda関数名
