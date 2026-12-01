@@ -14,7 +14,7 @@
 | Quint の版固定 | `package.json` の `devDependencies` に `"@informalsystems/quint": "0.32.0"` を追加し、`package-lock.json` を更新（既存の `"aislop": "0.22.2"` は変更しない） | `npx` による非決定的な取得を防ぎ、`npm ci` で lockfile の integrity 検証を通す |
 | Rust 評価器の固定 | `v0.6.0` の `quint_evaluator-x86_64-unknown-linux-gnu.tar.gz` と展開後バイナリの sha256 を `ci.yml` に固定し、`actions/cache@v4` + `gh release download`（最大 3 回リトライ）で取得 | Quint 初回起動時の無認証 GitHub API 呼び出し（レート制限・1 ページ目落ち）を防ぐ |
 | 検査スクリプト | `tools/quint-check-specs.sh` を新設し、CI とローカルの両方から同一手順を実行 | 再現性と保守性の統一。単体テスト `tools/tests/test_quint_check_specs.py` を併設 |
-| 複数モジュール `*_test.qnt` 対応 | `check_test` は `quint parse` の IR から `*_test.qnt` 内の**全モジュール**を抽出し、全モジュールの全 `run`（`*Test` 末尾必須）を実行して `N passing` 一致を検証 | `specs/passivation/passivation_test.qnt` は 5 モジュール（`passivationBTest` 等）を 1 ファイルに持つため。PPD の 1 モジュール制限より厳密かつ既存参照を壊さない |
+| 複数モジュール `*_test.qnt` 対応 | `check_test` は `quint parse` の IR から、import で混入する非テストモジュール（`run` 0 件）を除外し、ファイル内のテスト対象モジュール（`.name == $base` または末尾 `Test` または `run` 定義を持つモジュール）だけを抽出して全 `run`（`*Test` 末尾必須）を実行し `N passing` 一致を検証 | `specs/passivation/passivation_test.qnt` は 5 モジュール（`passivationBTest` 等）を 1 ファイルに持ち、かつ `quint parse` IR に import 元モジュール（`passivationTypes`, `passivation` 等、`run` 0 件）も含まれるため |
 | 週次シード探索モード | 初期導入では実装対象外（通常モード・固定シード `0x7` のみ実装） | `pcee` には `quint-scheduled.yml` がなく、初期導入の差分と複雑さを最小化するため |
 | `ci.yml` への組込 | `quint` ジョブ（`timeout-minutes: 15`）を追加し、既存 `required`（`name: CI required`）の `needs` を `[aislop, build, quint]` に更新 | `pcee` の既存 CI は全 PR / push で全ジョブを走らせる単純構成。`CI required` の名前を変えずブランチ保護を壊さない |
 | 変更してはいけない範囲 | `src/main/**`、`modules/**`、`apps/**`、`aislop` ジョブ、`build` ジョブの既存ステップ | 本タスクは Quint CI 組込のみにスコープを限定 |
@@ -61,10 +61,16 @@ PPD の `tools/quint-check-specs.sh`（通常モード）をベースに、以�
 2. **テスト検査 (`check_test`)**:
    - `$dir/*_test.qnt` が 0 件なら失敗。
    - 各 `*_test.qnt` に対し `"$quint" parse --out="$ir" "$spec" </dev/null >/dev/null` を実行。
-   - IR から `.modules[].name` を全件取得（0 件なら失敗）。
-   - 各モジュール `$mod` について：
+   - `quint parse` の IR には `import ... from "./passivation"` 等で読み込んだ非テストモジュール（`passivationTypes`, `passivation`, `passivationMain`, `passivationB` 等、`run` 0 件）も `.modules[]` に混入する。これらで「`run` 0 件なら失敗」が誤発火しないよう、テスト対象モジュールを次の `jq` 条件で絞る（`$base` は `basename "$spec" .qnt`）：
+     ```jq
+     .modules[]
+       | select((.name == $base) or (.name | endswith("Test")) or any(.declarations[]; .qualifier == "run"))
+       | .name
+     ```
+   - 抽出されたテスト対象モジュールが 0 件なら失敗。
+   - 抽出された各モジュール `$mod` について：
      - `.modules[] | select(.name == $m) | .declarations[] | select(.qualifier == "run") | .name` で全 `run` 名を取得。
-     - `run` が 0 件なら失敗。
+     - `run` が 0 件なら失敗（空の `*_test` / `*Test` モジュールを検出）。
      - `*Test` で終わらない `run` 名が 1 つでもあれば失敗（`quint test` が黙ってスキップするのを防ぐ）。
      - `"$quint" test "$spec" --main "$mod" --seed 0x7 --max-samples 10000 </dev/null 2>&1` を実行し、終了コード 0 かつ出力の `N passing` の `N` がモジュール内の `run` 数と一致することを検証。
 3. **シミュレーション・ミュータント検査 (`check_runs` / `check_run`)**:
@@ -152,7 +158,7 @@ PPD の `tools/quint-check-specs.sh`（通常モード）をベースに、以�
   - `quint test` 5 モジュール計 13 テスト（`passivationBTest` 6, `passivationMainTest` 2, `passivationATest` 3, `passivationBNoStashTest` 1, `passivationBStopFirstTest` 1）
   - `quint run` 7 行（`pass` 1 行 + `violation` 6 行、witness 11 種すべて >= 1 回）
 - **AC-3（スクリプト単体テスト）**: `tools/tests/test_quint_check_specs.py` が以下をすべて検証し、全件 pass すること：
-  1. 正常系（複数モジュール `*_test.qnt`、`pass` 行 + witness、`violation` 行 + `[State 1]`）が exit 0
+  1. 正常系（import 由来で `run` 0 件の非テストモジュールが IR に混入した複数モジュール `*_test.qnt`、`pass` 行 + witness、`violation` 行 + `[State 1]`）が exit 0
   2. `package-lock.json` との Quint バージョン不一致で exit != 0
   3. `specs/` 直下や 3 階層目、ドット始まりの `.qnt` で exit != 0
   4. `*_test.qnt` の `run` 名が `Test` で終わらない場合、`run` が 0 件の場合、または複数モジュールのうち 1 モジュールだけ失敗した場合に exit != 0
