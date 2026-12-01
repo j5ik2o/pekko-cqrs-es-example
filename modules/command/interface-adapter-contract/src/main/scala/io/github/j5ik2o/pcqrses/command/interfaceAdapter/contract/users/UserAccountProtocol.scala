@@ -1,6 +1,6 @@
 package io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.users
 
-import io.github.j5ik2o.pcqrses.command.domain.users.{DeleteError, EmailAddress, RenameError, UserAccount, UserAccountId, UserAccountName}
+import io.github.j5ik2o.pcqrses.command.domain.users.{DeleteError, EmailAddress, GetError, RenameError, UserAccount, UserAccountId, UserAccountName}
 import org.apache.pekko.actor.typed.ActorRef
 
 object UserAccountProtocol {
@@ -25,7 +25,7 @@ object UserAccountProtocol {
 
   sealed trait GetReply
   final case class GetSucceeded(value: UserAccount) extends GetReply
-  final case class GetNotFoundFailed(id: UserAccountId) extends GetReply
+  final case class GetFailed(id: UserAccountId, reason: GetError) extends GetReply
 
   final case class Stop(id: UserAccountId) extends Command
 }
