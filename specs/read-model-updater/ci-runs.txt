@@ -1,0 +1,23 @@
+# The quint runs of specs/read-model-updater/ that CI executes (tools/quint-check-specs.sh).
+# One run per line: <pass|violation> <file> <arguments of quint run>.
+# Every line requires --seed, --max-samples (2 or more), --max-steps, and
+# --invariant or --invariants; the runner adds --verbosity=2.
+#
+# --witnesses lists witnesses that must be seen at least once under the fixed seed
+# (all listed witnesses are observed in 1,100+ traces out of 20,000 so harmless RNG shifts do not flake).
+# Calibration witness wNeverJournalOverMax (expected 0 traces) is intentionally omitted
+# from --witnesses and checked as false in read_model_updater_test.qnt.
+# If a witness drops to 0, investigate whether the spec lost a reachable path or
+# needs more samples before removing the witness.
+
+# 1. Production design (Prod): all 5 invariants in a single run + all 14 action/state witnesses.
+pass read_model_updater.qnt --main rmuProd --invariants checkpointMonotonic projectionMatchesJournal notifyImpliesCommitted ackedImpliesNotified bookkeeping --max-samples 20000 --max-steps 30 --seed 0x7 --witnesses wWriteEvent wEmitMigration wEmitTruncated wProcessApplyOk wProcessApplyFail wNotifyOk wNotifyFail wDuplicateReplay wMigrationSkipped wOutOfOrderRenamedFail wMultiEventApplied wRetriedNotifyRecovered wDeletedProjected wFullConvergence
+
+# 2-8. Negative controls (mutants): prove all 4 primary invariants are non-tautological.
+violation read_model_updater.qnt --main rmuNoCheckpointFilter --invariant checkpointMonotonic --max-samples 20000 --max-steps 25 --seed 0x7
+violation read_model_updater.qnt --main rmuNoValidateRenamed --invariant projectionMatchesJournal --max-samples 20000 --max-steps 25 --seed 0x7
+violation read_model_updater.qnt --main rmuUnsortedApply --invariant notifyImpliesCommitted --max-samples 20000 --max-steps 25 --seed 0x7
+violation read_model_updater.qnt --main rmuNoEventsEndBeforeHead --invariant notifyImpliesCommitted --max-samples 20000 --max-steps 25 --seed 0x7
+violation read_model_updater.qnt --main rmuNotifyBeforeCommit --invariant notifyImpliesCommitted --max-samples 20000 --max-steps 25 --seed 0x7
+violation read_model_updater.qnt --main rmuNotifyOnMigration --invariant notifyImpliesCommitted --max-samples 20000 --max-steps 25 --seed 0x7
+violation read_model_updater.qnt --main rmuNoNotifyOnNothingToApply --invariant ackedImpliesNotified --max-samples 20000 --max-steps 25 --seed 0x7
