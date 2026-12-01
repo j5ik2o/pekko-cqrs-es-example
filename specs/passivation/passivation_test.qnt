@@ -149,11 +149,47 @@ module passivationBTest {
       .then(clientSend)
       .then(passivate)
       .then(deliverStop)
-      .expect(entity.stashed == 1 and entity.stopStashed and allSafe)
+      .expect(entity.stashed == 1 and entity.stopStashed and wCommandAndStopStashed and allSafe)
       .then(persistDone(1))
       .expect(stats.replied == 1 and entity.phase == Persisting and entity.stopStashed and allSafe)
       .then(persistDone(1))
-      .expect(stats.replied == 2 and shard.st == NoEntity and allSafe)
+      .expect(stats.replied == 2 and shard.st == NoEntity and wStoppedByStop and allSafe)
+
+  // 全 action witness（wClientSend・wRecoveryDone・wPersistDone・wPassivate・wDeliverStop）および
+  // 重要状態 witness（wStopStashedWhileRecovering・wStopStashedWhilePersisting・wCommandAndStopStashed・
+  // wBuffered・wStoppedByStop・wRestarted）への到達性と、較正用 wNeverSentOverMax が偽であることを実証する
+  run bAllWitnessesReachableTest =
+    init
+      .expect(not(wNeverSentOverMax) and allSafe)
+      // 1) clientSend → passivate → deliverStop（Recovering 中に停止が stash される）
+      .then(clientSend)
+      .expect(wClientSend and allSafe)
+      .then(passivate)
+      .expect(wPassivate and allSafe)
+      .then(deliverStop)
+      .expect(wDeliverStop and wStopStashedWhileRecovering and allSafe)
+      // 2) Passivating 中に追加コマンドが Shard に溜まる
+      .then(clientSend)
+      .expect(wClientSend and wBuffered and allSafe)
+      // 3) recoveryDone → Persisting（停止は引き続き stash に残る）
+      .then(recoveryDone)
+      .expect(wRecoveryDone and wStopStashedWhilePersisting and allSafe)
+      // 4) persistDone(1) → 子が止まり、Shard の溜めにより incarnation 2 が起動する
+      .then(persistDone(1))
+      .expect(wPersistDone and wRestarted and allSafe)
+      // 5) incarnation 2 の復元後、コマンドと停止を同時に stash してから停止・NoEntity に到達する
+      .then(recoveryDone)
+      .expect(wRecoveryDone and allSafe)
+      .then(clientSend)
+      .expect(wClientSend and allSafe)
+      .then(passivate)
+      .expect(wPassivate and allSafe)
+      .then(deliverStop)
+      .expect(wDeliverStop and wCommandAndStopStashed and wStopStashedWhilePersisting and allSafe)
+      .then(persistDone(2))
+      .expect(wPersistDone and allSafe)
+      .then(persistDone(2))
+      .expect(wPersistDone and wStoppedByStop and not(wNeverSentOverMax) and allSafe)
 }
 
 // ---- 壊した版（不変条件が恒真でないことの確かめ） ----
