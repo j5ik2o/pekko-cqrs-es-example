@@ -9,7 +9,12 @@ import com.github.j5ik2o.pekko.persistence.effector.scaladsl.{
   SnapshotCriteria
 }
 import io.github.j5ik2o.pcqrses.command.domain.basic.DateTime
-import io.github.j5ik2o.pcqrses.command.domain.users.{UserAccount, UserAccountEvent, UserAccountId}
+import io.github.j5ik2o.pcqrses.command.domain.users.{
+  GetError,
+  UserAccount,
+  UserAccountEvent,
+  UserAccountId
+}
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.users.UserAccountProtocol.*
 import org.apache.pekko.actor.typed.Behavior
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
@@ -31,7 +36,7 @@ object UserAccountAggregate {
           handleCreated(next, effector)
         }
     case Get(id, replyTo) if state.id == id =>
-      replyTo ! GetNotFoundFailed(id)
+      replyTo ! GetFailed(id, GetError.NotFound)
       Behaviors.same
     case Stop(_) =>
       Behaviors.stopped
@@ -78,7 +83,7 @@ object UserAccountAggregate {
     effector: PersistenceEffector[UserAccountAggregateState, UserAccountEvent, Command])
     : Behavior[Command] = Behaviors.receiveMessagePartial {
     case Get(id, replyTo) =>
-      replyTo ! GetNotFoundFailed(id)
+      replyTo ! GetFailed(id, GetError.NotFound)
       Behaviors.same
     case Stop(_) =>
       Behaviors.stopped

@@ -4,6 +4,7 @@ import com.typesafe.config.{Config, ConfigFactory}
 import io.github.j5ik2o.pcqrses.command.domain.users.{
   EmailAddress,
   FirstName,
+  GetError,
   LastName,
   UserAccountId,
   UserAccountName
@@ -13,7 +14,7 @@ import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.users.UserAcco
   Command,
   CreateSucceeded,
   DeleteSucceeded,
-  GetNotFoundFailed,
+  GetFailed,
   RenameFailed,
   RenameSucceeded
 }
@@ -227,6 +228,7 @@ class UserAccountPassivationPropertySpec
       persisted.zip(outcomes.drop(1)).exists { case (p, o) => p && o == Outcome.NoReply })
     coverage.count("N を含む", outcomes.contains(Outcome.NoReply))
     coverage.count("RenameFailed", replies.exists(_.isInstanceOf[RenameFailed]))
+    coverage.count("GetFailed", replies.exists(_.isInstanceOf[GetFailed]))
     coverage.count("Deleted に届く", states.contains(State.Deleted))
     coverage.count(
       "Deleted の違う ID の Get",
@@ -244,6 +246,15 @@ class UserAccountPassivationPropertySpec
       all,
       expected,
       actual)
+    val expectedSeqNr = expectedPersistedCount(scenario.id, all)
+    val actualSeqNr = JournalControl.highestWrittenSequenceNr(pid(scenario.id))
+    withClue(
+      s"write-delay=${scenario.writeDelay} replay-delay=${scenario.replayDelay}: " +
+        s"Journal 最大シーケンス番号がモデルの永続化件数と一致しない\n" +
+        s"送った列とモデルの答え:\n${describe(scenario.id, all)}\n"
+    ) {
+      actualSeqNr shouldBe expectedSeqNr
+    }
   }
 
   /**
@@ -482,7 +493,7 @@ class UserAccountPassivationPropertySpec
         val marker = UserAccountGenerators.otherIdOf(UserAccountGenerators.otherIdOf(id))
         (msgs :+ Msg.Get(marker)).foreach(m => aggregate ! toCommand(m, probe.ref))
         probe.fishForMessage(replyTimeout) {
-          case GetNotFoundFailed(`marker`) | ChildStopped(_) => FishingOutcomes.complete
+          case GetFailed(`marker`, GetError.NotFound) | ChildStopped(_) => FishingOutcomes.complete
           case _ => FishingOutcomes.continueAndIgnore
         }
         withClue(s"${msgs.map(show).mkString(", ")}: ") {

@@ -99,6 +99,9 @@ class UserAccountAggregateSpec
       "Renameコマンドを受信したとき" - {
         "ユーザアカウントの名前を変更できる" in
           testRenameUserAccountOnCreated()
+
+        "同じ名前への変更はFamilyNameSameで失敗し状態が変わらない" in
+          testRenameUserAccountWithSameNameOnCreated()
       }
 
       "Deleteコマンドを受信したとき" - {
