@@ -78,22 +78,34 @@ class ClusterModeStartupSpec extends AnyFreeSpec with Matchers {
       healthy shouldBe true
 
       // pekko-management-cluster-http と HealthCheckRoutes の実行時互換性を確認する
+      // /api/health はクラスタ参加完了前でも応答するため、/ready (200) と /cluster/members (Up) を期限付きで待つ
       val readyRequest =
         HttpRequest
           .newBuilder(URI.create(s"http://127.0.0.1:$managementPort/ready"))
           .timeout(java.time.Duration.ofSeconds(5))
           .build()
-      val readyResponse = client.send(readyRequest, HttpResponse.BodyHandlers.ofString())
-      readyResponse.statusCode() shouldBe 200
-
       val membersRequest =
         HttpRequest
           .newBuilder(URI.create(s"http://127.0.0.1:$managementPort/cluster/members"))
           .timeout(java.time.Duration.ofSeconds(5))
           .build()
-      val membersResponse = client.send(membersRequest, HttpResponse.BodyHandlers.ofString())
-      membersResponse.statusCode() shouldBe 200
-      membersResponse.body() should include("Up")
+      val managementDeadline = 30.seconds.fromNow
+      var ready = false
+      var membersUp = false
+      while (!(ready && membersUp) && failure.isEmpty && managementDeadline.hasTimeLeft()) {
+        ready =
+          Try(client.send(readyRequest, HttpResponse.BodyHandlers.ofString()).statusCode()).toOption
+            .contains(200)
+        membersUp =
+          ready && Try(client.send(membersRequest, HttpResponse.BodyHandlers.ofString())).toOption
+            .exists(r => r.statusCode() == 200 && r.body().contains("Up"))
+        if (!(ready && membersUp)) {
+          failure = Try(failures.receiveMessage(500.millis)).toOption
+        }
+      }
+      failure shouldBe None
+      ready shouldBe true
+      membersUp shouldBe true
     } finally testKit.shutdownTestKit()
   }
 }
