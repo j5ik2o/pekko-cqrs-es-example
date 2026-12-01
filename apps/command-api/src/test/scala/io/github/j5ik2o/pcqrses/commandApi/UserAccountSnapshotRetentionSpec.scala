@@ -359,12 +359,12 @@ class UserAccountSnapshotRetentionSpec extends AnyFunSuite with Matchers with Ev
           deletedAt)
       case other => fail(s"Delete 境界の Snapshot 1000番: $other")
     }
-    account.get() shouldBe GetNotFoundFailed(account.id)
+    account.get() shouldBe GetFailed(account.id, GetError.NotFound)
     account.stop()
     store.awaitLatestSnapshot(account.pid, 1000)
     store.awaitJournalRange(account.pid, 1, 1000)
     account.recover() shouldBe (
-      GetNotFoundFailed(account.id),
+      GetFailed(account.id, GetError.NotFound),
       Vector(Decoded("Deleted", account.id, Some(name(999)))))
     account.stop()
     info("Delete 境界 1000: Deleted_V1、Deleted Snapshot、再起動時のイベントデコード0件")

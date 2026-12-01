@@ -2,6 +2,7 @@ package io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users
 
 import io.github.j5ik2o.pcqrses.command.domain.users.{
   EmailAddress,
+  GetError,
   RenameError,
   UserAccountId,
   UserAccountName
@@ -100,7 +101,7 @@ object UserAccountPassivationModel {
     case (State.NotCreated, Msg.Create(`id`, name, email)) =>
       (State.Created(name, email), Outcome.Reply(CreateSucceeded(id)))
     case (State.NotCreated, Msg.Get(`id`)) =>
-      (state, Outcome.Reply(GetNotFoundFailed(id)))
+      (state, Outcome.Reply(GetFailed(id, GetError.NotFound)))
 
     case (State.Created(name, _), Msg.Rename(`id`, newName)) if name == newName =>
       (state, Outcome.Reply(RenameFailed(id, RenameError.FamilyNameSame)))
@@ -114,7 +115,7 @@ object UserAccountPassivationModel {
 
     // Deleted の Get は ID を確かめない（UserAccountAggregate.handleDeleted）
     case (State.Deleted, Msg.Get(other)) =>
-      (state, Outcome.Reply(GetNotFoundFailed(other)))
+      (state, Outcome.Reply(GetFailed(other, GetError.NotFound)))
 
     case _ => (state, Outcome.NoReply)
   }
@@ -128,6 +129,13 @@ object UserAccountPassivationModel {
 
   def expectedReplies(id: UserAccountId, msgs: Seq[Msg]): Vector[Any] =
     run(id, msgs)._2.collect { case Outcome.Reply(observed) => observed }
+
+  /** モデル上で永続化が発生する成功コマンド数（CreateSucceeded + RenameSucceeded + DeleteSucceeded） */
+  def expectedPersistedCount(id: UserAccountId, msgs: Seq[Msg]): Long =
+    run(id, msgs)._2.count {
+      case Outcome.Reply(_: CreateSucceeded | _: RenameSucceeded | _: DeleteSucceeded) => true
+      case _ => false
+    }.toLong
 
   /**
    * Shard の代わりをする親（Pekko v1.1.3 `Shard` の、1エンティティの停止の経路だけを写す）。

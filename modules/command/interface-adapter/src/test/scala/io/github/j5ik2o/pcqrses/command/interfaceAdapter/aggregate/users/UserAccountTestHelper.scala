@@ -1,9 +1,12 @@
 package io.github.j5ik2o.pcqrses.command.interfaceAdapter.aggregate.users
 
+import io.github.j5ik2o.pcqrses.command.domain.support.DomainError
 import io.github.j5ik2o.pcqrses.command.domain.users.{
   EmailAddress,
   FirstName,
+  GetError,
   LastName,
+  RenameError,
   UserAccountId,
   UserAccountName
 }
@@ -116,6 +119,42 @@ trait UserAccountTestHelper { this: ActorSpec & Matchers =>
   }
 
   /**
+   * テストヘルパー: 作成済みユーザアカウントを同じ名前へ変更しようとしたときのテスト
+   */
+  protected def testRenameUserAccountWithSameNameOnCreated(): Unit = {
+    val userAccountId = UserAccountId.generate()
+    val originalName = UserAccountName(FirstName("太郎"), LastName("山田"))
+    val email = EmailAddress("taro@example.com")
+
+    // まずユーザアカウントを作成
+    createUserAccount(userAccountId, originalName, email)
+
+    // 同じ名前でRenameコマンドを送信
+    val renameProbe = createTestProbe[RenameReply]()
+    sendCommand(
+      userAccountId,
+      id => Rename(id, originalName, renameProbe.ref),
+      renameProbe
+    )
+
+    val reply = renameProbe.expectMessageType[RenameFailed]
+    reply shouldBe RenameFailed(userAccountId, RenameError.FamilyNameSame)
+
+    // 状態が変わっていないことを確認
+    val getProbe = createTestProbe[GetReply]()
+    sendCommand(
+      userAccountId,
+      id => Get(id, getProbe.ref),
+      getProbe
+    )
+
+    val getReply = getProbe.expectMessageType[GetSucceeded]
+    getReply.value.id shouldBe userAccountId
+    getReply.value.name shouldBe originalName
+    getReply.value.emailAddress shouldBe email
+  }
+
+  /**
    * テストヘルパー: 作成済みユーザアカウントを削除するテスト
    */
   protected def testDeleteUserAccountOnCreated(): Unit = {
@@ -145,7 +184,8 @@ trait UserAccountTestHelper { this: ActorSpec & Matchers =>
       getProbe
     )
 
-    getProbe.expectMessageType[GetNotFoundFailed]
+    val getReply = getProbe.expectMessageType[GetFailed]
+    getReply shouldBe GetFailed(userAccountId, GetError.NotFound)
   }
 
   /**
@@ -161,8 +201,10 @@ trait UserAccountTestHelper { this: ActorSpec & Matchers =>
       probe
     )
 
-    val reply = probe.expectMessageType[GetNotFoundFailed]
-    reply.id shouldBe userAccountId
+    val reply = probe.expectMessageType[GetFailed]
+    reply shouldBe GetFailed(userAccountId, GetError.NotFound)
+    val domainError: DomainError = reply.reason
+    domainError.message should not be empty
   }
 
   /**
@@ -192,8 +234,8 @@ trait UserAccountTestHelper { this: ActorSpec & Matchers =>
       getProbe
     )
 
-    val reply = getProbe.expectMessageType[GetNotFoundFailed]
-    reply.id shouldBe userAccountId
+    val reply = getProbe.expectMessageType[GetFailed]
+    reply shouldBe GetFailed(userAccountId, GetError.NotFound)
   }
 
 }
