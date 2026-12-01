@@ -130,25 +130,26 @@ object MainActor {
     executionContext: ExecutionContextExecutor,
     system: ActorSystem[?]
   ): Unit = {
+    val log = context.log
     val managementFuture = management.start().map { uri =>
-      context.log.info(s"Pekko Management started on $uri")
+      log.info(s"Pekko Management started on $uri")
 
       coordinatedShutdown.addTask(
         CoordinatedShutdown.PhaseBeforeServiceUnbind,
         "management-loadbalancer-detach") { () =>
         for {
           _ <- Future {
-            context.log.info(
+            log.info(
               s"Starting graceful shutdown - waiting ${lbConfig.detachWaitDuration} for LoadBalancer detach")
           }
           _ <- pattern.after(lbConfig.detachWaitDuration) {
             Future {
-              context.log.info("LoadBalancer detach wait completed")
+              log.info("LoadBalancer detach wait completed")
             }
           }
           _ <- management.stop()
           _ <- Future {
-            context.log.info("Pekko Management terminated")
+            log.info("Pekko Management terminated")
           }
         } yield Done
       }
@@ -159,9 +160,9 @@ object MainActor {
       Await.result(managementFuture, 10.seconds)
     catch {
       case ex: java.util.concurrent.TimeoutException =>
-        context.log.error(s"Pekko Management start timed out: ${ex.getMessage}")
+        log.error(s"Pekko Management start timed out: ${ex.getMessage}")
       case ex: Throwable =>
-        context.log.error(s"Failed to start Pekko Management: ${ex.getMessage}")
+        log.error(s"Failed to start Pekko Management: ${ex.getMessage}")
     }
   }
 

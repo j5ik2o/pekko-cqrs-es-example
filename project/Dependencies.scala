@@ -2,20 +2,20 @@ import sbt._
 
 object Version {
   val scalaTest = "3.2.12"
-  val pekko = "1.1.3"
-  val pekkoHttp = "1.2.0"
-  val pekkoGrpc = "1.1.1"
+  val pekko = "2.0.0"
+  val pekkoHttp = "2.0.1"
+  val pekkoGrpc = "2.0.0"
 
-  val actorTyped = "1.1.3"
-  val httpSprayJson = "1.2.0"
-  val slf4jVersion = "1.7.36"
+  val actorTyped = "2.0.0"
+  val httpSprayJson = "2.0.1"
+  val slf4jVersion = "2.0.20"
 
-  val managementVersion = "1.1.1" // Pekko Management最新安定版
+  val managementVersion = "2.0.0-M1" // GA 追随予定: #52
 
   // 未リリースのライブラリをローカルで試す場合は
   // -Dpekko.persistence.dynamodb.version=<version> で上書きできる。
   val pekkoPersistenceDynamoDB =
-    sys.props.getOrElse("pekko.persistence.dynamodb.version", "1.2.0")
+    sys.props.getOrElse("pekko.persistence.dynamodb.version", "2.0.0")
 }
 
 object Dependencies {
@@ -76,11 +76,6 @@ object Dependencies {
 
   }
 
-  object googleapis {
-    val commonProtos =
-      "com.thesamet.scalapb.common-protos" %% "proto-google-common-protos-scalapb_0.11" % "2.9.6-0"
-  }
-
   object scalameta {
     val toolkit = "org.scalameta" %% "scalameta" % "4.17.3"
     val munit = "org.scalameta" %% "munit" % "1.0.0"
@@ -99,13 +94,13 @@ object Dependencies {
       "io.github.j5ik2o" %% s"pekko-persistence-dynamodb-journal-v2" % Version.pekkoPersistenceDynamoDB
     val pekkoPersistenceDynamoDBSnapshot =
       "io.github.j5ik2o" %% s"pekko-persistence-dynamodb-snapshot-v2" % Version.pekkoPersistenceDynamoDB
-    val pekkoPersistenceEffector = "io.github.j5ik2o" %% "pekko-persistence-effector" % "0.8.16"
+    val pekkoPersistenceEffector = "io.github.j5ik2o" %% "pekko-persistence-effector" % "0.9.0"
   }
 
   object circe {
-    val core = "io.circe" %% "circe-core" % "0.14.12"
-    val generic = "io.circe" %% "circe-generic" % "0.14.12"
-    val parser = "io.circe" %% "circe-parser" % "0.14.12"
+    val core = "io.circe" %% "circe-core" % "0.14.17"
+    val generic = "io.circe" %% "circe-generic" % "0.14.17"
+    val parser = "io.circe" %% "circe-parser" % "0.14.17"
   }
 
   object airframe {
@@ -139,7 +134,7 @@ object Dependencies {
   }
 
   object pekkoHttpCirce {
-    val pekkoHttpCirce = "com.github.pjfanning" %% "pekko-http-circe" % "3.2.2"
+    val pekkoHttpCirce = "com.github.pjfanning" %% "pekko-http-circe" % "4.1.0"
   }
 
   object slick {
