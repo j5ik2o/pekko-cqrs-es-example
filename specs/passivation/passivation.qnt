@@ -2,7 +2,7 @@
 //
 // 1つのエンティティについて、Shard（Pekko の classic Shard）、wrapper（GenericClusterAggregateRegistry
 // の aggregateWrapper）、子（UserAccountAggregate と Effector の stash）、journal への書き込みを表す。
-// 本番のコードとの対応、模型の範囲、検査の手順は docs/design/pcee-13-16.md の「#15 の Quint」にある。
+// 本番のコードとの対応、模型の範囲、検査の手順は specs/passivation/README.md および docs/design/pcee-13-16.md にある。
 //
 // 実装の違いは IMPL で選ぶ。版ごとにインスタンスの module をこのファイルの末尾に置き、run は版ごとに流す。
 //   Main          ：直す前（main df74d96）。子は Stop を処理しない（receiveMessagePartial で落ちる）
@@ -271,6 +271,8 @@ module passivation {
   val wRestarted = entity.incarnation >= 2 and shard.st == Active
   // Passivating のあいだに Shard がコマンドを溜める
   val wBuffered = shard.buffered > 0
+  // Effector の stash にコマンドと停止メッセージの両方がある（unstash の順序を検証する重要状態）
+  val wCommandAndStopStashed = entity.stashed > 0 and entity.stopStashed
   // 届かないはずの状態（--witnesses の読み方の較正用。0 trace になるはず）
   val wNeverSentOverMax = stats.sent > MAX_SENT
 }

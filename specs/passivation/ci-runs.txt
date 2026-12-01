@@ -1,0 +1,22 @@
+# The quint runs of specs/passivation/ that CI executes (tools/quint-check-specs.sh).
+# One run per line: <pass|violation> <file> <arguments of quint run>.
+# Every line requires --seed, --max-samples (2 or more), --max-steps, and
+# --invariant or --invariants; the runner adds --verbosity=2.
+#
+# --witnesses lists witnesses that must be seen at least once under the fixed seed
+# (only witnesses observed 4+ times are listed so harmless RNG shifts do not flake).
+# Calibration witness wNeverSentOverMax (expected 0 traces) is intentionally omitted
+# from --witnesses and checked as false in passivation_test.qnt.
+# If a witness drops to 0, investigate whether the spec lost a reachable path or
+# needs more samples before removing the witness.
+
+# 1. Production design (ChildStops / plan B): all invariants in a single run + all action/state witnesses.
+pass passivation.qnt --main passivationB --invariants noWedge noLostReply singleWriter bookkeeping --max-samples 20000 --max-steps 30 --seed 0x7 --witnesses wClientSend wRecoveryDone wPersistDone wPassivate wDeliverStop wStopStashedWhilePersisting wStopStashedWhileRecovering wStoppedByStop wRestarted wBuffered wCommandAndStopStashed
+
+# 2-7. Negative controls (mutants): prove noWedge, noLostReply, and singleWriter are non-tautological.
+violation passivation.qnt --main passivationMain --invariant noWedge --max-samples 20000 --max-steps 20 --seed 0x7
+violation passivation.qnt --main passivationA --invariant noLostReply --max-samples 20000 --max-steps 20 --seed 0x7
+violation passivation.qnt --main passivationA --invariant singleWriter --max-samples 20000 --max-steps 20 --seed 0x7
+violation passivation.qnt --main passivationBNoStash --invariant noLostReply --max-samples 20000 --max-steps 20 --seed 0x7
+violation passivation.qnt --main passivationBNoStash --invariant singleWriter --max-samples 20000 --max-steps 20 --seed 0x7
+violation passivation.qnt --main passivationBStopFirst --invariant noLostReply --max-samples 20000 --max-steps 20 --seed 0x7
