@@ -76,6 +76,24 @@ class ClusterModeStartupSpec extends AnyFreeSpec with Matchers {
       }
       failure shouldBe None
       healthy shouldBe true
+
+      // pekko-management-cluster-http と HealthCheckRoutes の実行時互換性を確認する
+      val readyRequest =
+        HttpRequest
+          .newBuilder(URI.create(s"http://127.0.0.1:$managementPort/ready"))
+          .timeout(java.time.Duration.ofSeconds(5))
+          .build()
+      val readyResponse = client.send(readyRequest, HttpResponse.BodyHandlers.ofString())
+      readyResponse.statusCode() shouldBe 200
+
+      val membersRequest =
+        HttpRequest
+          .newBuilder(URI.create(s"http://127.0.0.1:$managementPort/cluster/members"))
+          .timeout(java.time.Duration.ofSeconds(5))
+          .build()
+      val membersResponse = client.send(membersRequest, HttpResponse.BodyHandlers.ofString())
+      membersResponse.statusCode() shouldBe 200
+      membersResponse.body() should include("Up")
     } finally testKit.shutdownTestKit()
   }
 }

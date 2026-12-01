@@ -7,7 +7,7 @@ addSbtPlugin("com.github.sbt" % "sbt-native-packager" % "1.11.3")
 
 addSbtPlugin("com.thesamet" % "sbt-protoc" % "1.0.7")
 
-addSbtPlugin("org.apache.pekko" % "pekko-grpc-sbt-plugin" % "1.1.1")
+addSbtPlugin("org.apache.pekko" % "pekko-grpc-sbt-plugin" % "2.0.0")
 
 // この対応を行わないと、環境変数を読み込むことができない
 // https://github.com/Philippus/sbt-dotenv?tab=readme-ov-file#illegal-reflective-access-warnings-and-exceptions
@@ -28,6 +28,5 @@ addSbtPlugin(
     .exclude("org.scalameta", "scalafmt-dynamic_2.12"))
 
 libraryDependencies ++= Seq(
-  "org.flywaydb" % "flyway-database-postgresql" % "10.21.0",
-  "com.thesamet.scalapb" %% "compilerplugin" % "0.11.17"
+  "org.flywaydb" % "flyway-database-postgresql" % "10.21.0"
 )

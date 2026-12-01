@@ -5,7 +5,7 @@ import scala.sys.process.Process
 
 val dbType = "postgresql"
 val basename = "pcqrses"
-val scala3Version = "3.7.2"
+val scala3Version = "3.7.4"
 val dbName = s"${basename}_db"
 val dbUserName = "postgres"
 val dbPassword = "postgres"
@@ -19,7 +19,10 @@ ThisBuild / version := "0.1.0"
 
 ThisBuild / Test / fork := true
 ThisBuild / Test / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-oD")
-ThisBuild / Test / javaOptions += s"-Djacoco-agent.destfile=target/scala-${scalaVersion.value}/jacoco/data/jacoco.exec"
+ThisBuild / Test / javaOptions ++= Seq(
+  s"-Djacoco-agent.destfile=target/scala-${scalaVersion.value}/jacoco/data/jacoco.exec",
+  "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED"
+)
 
 // Lint warning の回避: これらの設定は jacoco プラグインで使用される可能性があるため残しておく
 Global / excludeLintKeys ++= Set(
@@ -182,7 +185,6 @@ lazy val commandInterfaceAdapter = (project in file("modules/command/interface-a
       apachePekko.clusterTyped,
       apachePekko.clusterShardingTyped,
       githubJ5ik2o.pekkoPersistenceEffector,
-      googleapis.commonProtos,
       sangria.sangria,
       sangria.sangriaCirce
     ),
@@ -210,6 +212,7 @@ lazy val commandApi = (project in file("apps/command-api"))
     Docker / version := "0.1.0",
     Docker / dockerExposedPorts := Seq(18080),
     dockerBaseImage := "eclipse-temurin:17-jre-focal",
+    Universal / javaOptions += "-J--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED",
     libraryDependencies ++= Seq(
       zio.core,
       pekkoHttpCirce.pekkoHttpCirce,
@@ -219,6 +222,15 @@ lazy val commandApi = (project in file("apps/command-api"))
     )
   )
   .settings(
+    // pekko-management 2.0.0-M1 が Pekko 2.0.0-M1 を推移依存するため、GA 追随 (#52) まで許容する
+    libraryDependencySchemes ++= Seq(
+      "org.apache.pekko" %% "pekko-actor" % VersionScheme.Always,
+      "org.apache.pekko" %% "pekko-stream" % VersionScheme.Always,
+      "org.apache.pekko" %% "pekko-discovery" % VersionScheme.Always,
+      "org.apache.pekko" %% "pekko-cluster" % VersionScheme.Always,
+      "org.apache.pekko" %% "pekko-cluster-sharding" % VersionScheme.Always,
+      "org.apache.pekko" %% "pekko-pki" % VersionScheme.Always
+    ),
     libraryDependencies ++= Seq(
       githubJ5ik2o.pekkoPersistenceDynamoDBJournal,
       githubJ5ik2o.pekkoPersistenceDynamoDBSnapshot,
@@ -383,7 +395,10 @@ lazy val readModelUpdater = (project in file("apps/read-model-updater"))
     // AWS Lambda用の設定
     Universal / mappings += file(
       "apps/read-model-updater/src/main/resources/application.conf") -> "conf/application.conf",
-    Universal / javaOptions ++= Seq("-Dconfig.file=conf/application.conf"),
+    Universal / javaOptions ++= Seq(
+      "-Dconfig.file=conf/application.conf",
+      "-J--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED"
+    ),
     assembly / assemblyJarName := "read-model-updater-lambda.jar",
     assembly / mainClass := Some(s"io.github.j5ik2o.${basename}.readModelUpdater.LambdaHandler"),
     assembly / assemblyMergeStrategy := {
