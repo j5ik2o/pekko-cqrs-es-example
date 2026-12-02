@@ -62,7 +62,7 @@ class UserAccountEventSerializerPropertySpec extends AnyFunSuite {
         assert(cases.size >= minimum)
         cases.foreach { time =>
           val error =
-            intercept[IllegalArgumentException](read(withTimes(template, time, Some((0L, 0)))))
+            intercept[IllegalStateException](read(withTimes(template, time, Some((0L, 0)))))
           assert(
             error.getMessage.toLowerCase(Locale.ROOT).replace("_", "").contains("occurredat"),
             error)

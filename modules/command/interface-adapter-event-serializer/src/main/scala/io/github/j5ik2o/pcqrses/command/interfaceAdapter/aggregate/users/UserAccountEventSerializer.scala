@@ -102,16 +102,58 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
     envelope.toByteArray
   }
 
+  private def parseEventId(value: String): DomainEventId =
+    DomainEventId.parseFromString(value) match {
+      case Right(v) => v
+      case Left(e) =>
+        throw new IllegalStateException(s"Invalid eventId in UserAccountEvent: ${e.message}")
+    }
+
+  private def parseUserAccountId(value: String): DomainUserAccountId =
+    DomainUserAccountId.parseFromString(value) match {
+      case Right(v) => v
+      case Left(e) =>
+        throw new IllegalStateException(s"Invalid userAccountId in UserAccountEvent: ${e.message}")
+    }
+
+  private def parseUserAccountName(
+    field: String,
+    value: Option[ProtoUserAccountName]): DomainUserAccountName =
+    value match {
+      case None =>
+        throw new IllegalStateException(s"Missing $field in UserAccountEvent")
+      case Some(protoName) =>
+        val firstName = FirstName.parseFromString(protoName.firstName) match {
+          case Right(v) => v
+          case Left(e) =>
+            throw new IllegalStateException(
+              s"Invalid $field.firstName in UserAccountEvent: ${e.message}")
+        }
+        val lastName = LastName.parseFromString(protoName.lastName) match {
+          case Right(v) => v
+          case Left(e) =>
+            throw new IllegalStateException(
+              s"Invalid $field.lastName in UserAccountEvent: ${e.message}")
+        }
+        DomainUserAccountName(firstName, lastName)
+    }
+
+  private def parseEmailAddress(value: String): DomainEmailAddress =
+    DomainEmailAddress.parseFromString(value) match {
+      case Right(v) => v
+      case Left(e) =>
+        throw new IllegalStateException(s"Invalid emailAddress in UserAccountEvent: ${e.message}")
+    }
+
   private def occurredAtDateTime(value: Option[com.google.protobuf.timestamp.Timestamp]): DateTime =
     value match {
       case None =>
-        throw new IllegalArgumentException("Missing occurredAt in UserAccountEvent")
+        throw new IllegalStateException("Missing occurredAt in UserAccountEvent")
       case Some(ts) =>
         DateTime.parseFromSecondsAndNanos(ts.seconds, ts.nanos) match {
           case Right(v) => v
           case Left(e) =>
-            throw new IllegalArgumentException(
-              s"Invalid occurredAt in UserAccountEvent: ${e.message}")
+            throw new IllegalStateException(s"Invalid occurredAt in UserAccountEvent: ${e.message}")
         }
     }
 
@@ -121,42 +163,33 @@ class UserAccountEventSerializer extends SerializerWithStringManifest {
       case ("UserAccountEvent.Created", "V1") =>
         val value = UserAccountEvent_Created_V1.parseFrom(envelope.payload.toByteArray)
         DomainUserAccountEvent.Created_V1(
-          id = DomainEventId.from(value.eventId),
-          entityId = DomainUserAccountId.from(value.userAccountId),
-          name = DomainUserAccountName(
-            FirstName(value.userName.get.firstName),
-            LastName(value.userName.get.lastName)
-          ),
-          emailAddress = DomainEmailAddress(value.emailAddress),
+          id = parseEventId(value.eventId),
+          entityId = parseUserAccountId(value.userAccountId),
+          name = parseUserAccountName("userName", value.userName),
+          emailAddress = parseEmailAddress(value.emailAddress),
           occurredAt = occurredAtDateTime(value.occurredAt)
         )
 
       case ("UserAccountEvent.Renamed", "V1") =>
         val value = UserAccountEvent_Renamed_V1.parseFrom(envelope.payload.toByteArray)
         DomainUserAccountEvent.Renamed_V1(
-          id = DomainEventId.from(value.eventId),
-          entityId = DomainUserAccountId.from(value.userAccountId),
-          oldName = DomainUserAccountName(
-            FirstName(value.oldName.get.firstName),
-            LastName(value.oldName.get.lastName)
-          ),
-          newName = DomainUserAccountName(
-            FirstName(value.newName.get.firstName),
-            LastName(value.newName.get.lastName)
-          ),
+          id = parseEventId(value.eventId),
+          entityId = parseUserAccountId(value.userAccountId),
+          oldName = parseUserAccountName("oldName", value.oldName),
+          newName = parseUserAccountName("newName", value.newName),
           occurredAt = occurredAtDateTime(value.occurredAt)
         )
 
       case ("UserAccountEvent.Deleted", "V1") =>
         val value = UserAccountEvent_Deleted_V1.parseFrom(envelope.payload.toByteArray)
         DomainUserAccountEvent.Deleted_V1(
-          id = DomainEventId.from(value.eventId),
-          entityId = DomainUserAccountId.from(value.userAccountId),
+          id = parseEventId(value.eventId),
+          entityId = parseUserAccountId(value.userAccountId),
           occurredAt = occurredAtDateTime(value.occurredAt)
         )
 
       case (name, ver) =>
-        throw new IllegalArgumentException(
+        throw new IllegalStateException(
           s"Unexpected event type: name=$name, version=$ver in UserAccount_Envelope")
     }
   }
