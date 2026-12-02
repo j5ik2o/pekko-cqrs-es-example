@@ -4,7 +4,10 @@ import io.github.j5ik2o.pcqrses.command.domain.conversations.*
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.invitations.*
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.invitations.ConversationCommand.*
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.invitations.InvitationCommand.*
-import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.InvitationOutbound.{Delivery, SendNotification}
+import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.InvitationOutbound.{
+  Delivery,
+  SendNotification
+}
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.InvitationRuntime.Command.*
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ManualTime, ScalaTestWithActorTestKit}
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
@@ -16,8 +19,8 @@ import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
 
 class InvitationReplyTimeoutSpec
-    extends ScalaTestWithActorTestKit(ManualTime.config.withFallback(PersistenceTestKitPlugin.config))
-    with AnyWordSpecLike {
+  extends ScalaTestWithActorTestKit(ManualTime.config.withFallback(PersistenceTestKitPlugin.config))
+  with AnyWordSpecLike {
   private val manual = ManualTime()
   private val clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
 
@@ -31,13 +34,15 @@ class InvitationReplyTimeoutSpec
     val owner = MemberId(ULID.newULID.toString)
     val member = MemberId(ULID.newULID.toString)
     val notifications = createTestProbe[SendNotification]()
-    def runtime(wait: FiniteDuration) = spawn(InvitationRuntime(
-      Behaviors.receiveMessage[SendNotification] { message =>
-        notifications.ref ! message
-        Behaviors.same
-      },
-      clock,
-      InvitationProcessManager.Settings(responseTimeout = wait)))
+    def runtime(wait: FiniteDuration) = spawn(
+      InvitationRuntime(
+        Behaviors.receiveMessage[SendNotification] { message =>
+          notifications.ref ! message
+          Behaviors.same
+        },
+        clock,
+        InvitationProcessManager.Settings(responseTimeout = wait)
+      ))
 
     val first = runtime(initialWait)
     val created = createTestProbe[Boolean]()
@@ -74,16 +79,13 @@ class InvitationReplyTimeoutSpec
   }
 
   "An invitation notification" should {
-    "compensate when a rejection arrives at 45 seconds within the 60 second wait" in {
+    "compensate when a rejection arrives at 45 seconds within the 60 second wait" in
       compensateAfterLateRejection(60.seconds, None, 45.seconds)
-    }
 
-    "compensate within the persisted wait after recovery with a shorter setting" in {
+    "compensate within the persisted wait after recovery with a shorter setting" in
       compensateAfterLateRejection(60.seconds, Some(30.seconds), 45.seconds)
-    }
 
-    "accept the first attempt's late rejection after a short wait triggers a retry" in {
+    "accept the first attempt's late rejection after a short wait triggers a retry" in
       compensateAfterLateRejection(15.seconds, None, 20.seconds)
-    }
   }
 }
