@@ -27,29 +27,32 @@ object GraphQLErrorHandler {
   /**
    * Sangria用のExceptionHandler UserFacingErrorを適切に処理して、クライアントに返す
    */
-  def exceptionHandler(implicit marshaller: ResultMarshaller): ExceptionHandler = ExceptionHandler {
-    case (_, error: ValidationError) =>
-      HandledException(
-        error.getMessage,
-        Map(
-          "errors" -> marshaller.arrayNode(
-            error.errors.map(e => marshaller.scalarNode(e, "", Set.empty)).toVector),
-          "type" -> marshaller.scalarNode("ValidationError", "", Set.empty)
-        )
-      )
+  def exceptionHandler(implicit marshaller: ResultMarshaller): ExceptionHandler =
+    ExceptionHandler(
+      onUserFacingError = {
+        case (_, error: ValidationError) =>
+          HandledException(
+            error.getMessage,
+            Map(
+              "errors" -> marshaller.arrayNode(
+                error.errors.map(e => marshaller.scalarNode(e, "", Set.empty)).toVector),
+              "type" -> marshaller.scalarNode("ValidationError", "", Set.empty)
+            )
+          )
 
-    case (_, error: QueryError) =>
-      HandledException(
-        error.getMessage,
-        Map(
-          "type" -> marshaller.scalarNode("QueryError", "", Set.empty),
-          "code" -> error.code
-            .map(c => marshaller.scalarNode(c, "", Set.empty))
-            .getOrElse(marshaller.nullNode)
-        )
-      )
+        case (_, error: QueryError) =>
+          HandledException(
+            error.getMessage,
+            Map(
+              "type" -> marshaller.scalarNode("QueryError", "", Set.empty),
+              "code" -> error.code
+                .map(c => marshaller.scalarNode(c, "", Set.empty))
+                .getOrElse(marshaller.nullNode)
+            )
+          )
 
-    case (_, error: UserFacingError) =>
-      HandledException(error.getMessage)
-  }
+        case (_, error: UserFacingError) =>
+          HandledException(error.getMessage())
+      }
+    )
 }
