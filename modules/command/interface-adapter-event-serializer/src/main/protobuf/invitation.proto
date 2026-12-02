@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package io.github.j5ik2o.pcqrses.command.interfaceAdapter.persistence;
+
+import "google/protobuf/timestamp.proto";
+
+message ConversationRecordV1 {
+  string invitation_id = 1;
+  string member_id = 2;
+  string rejection = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  bool removed = 5;
+}
+
+message InvitationProcessEventV1 {
+  string invitation_id = 1;
+  string conversation_id = 2;
+  string member_id = 3;
+  google.protobuf.Timestamp deadline = 4;
+  uint32 attempt = 5;
+}

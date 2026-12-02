@@ -374,6 +374,12 @@ sbt dockerBuildAll
 
 ## 使い方
 
+### 第12章の招待フロー
+
+JDK 21、sbt、protoc、Docker、AWS CLI、jq、ripgrep がある環境で、`bash scripts/test-invitation-e2e.sh` を実行します。専用の DynamoDB Local を起動し、会話の作成、招待、通知、別プロセスでの復旧を確認します。
+
+個別に操作する場合は、DynamoDB Local のループバック接続先と `InvitationDemo` で始まる専用テーブルを指定します。 `InvitationDemoMain` は `create`、`start`、`resume` を受け付けます。引数と実行例は[実装検証](docs/design/pcee-book-455-implementation.md#招待を動かす)を参照してください。
+
 ### GraphQL Playground を使用した対話的操作
 
 ブラウザでGraphQL Playgroundを開きます：
