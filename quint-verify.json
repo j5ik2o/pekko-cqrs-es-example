@@ -1,0 +1,40 @@
+{
+  "specs": [
+    {
+      "spec": "specs/passivation/passivation.qnt",
+      "main": "passivationB",
+      "invariant": "noWedge",
+      "max_steps": 5,
+      "timeout_sec": 60,
+      "full_max_steps": 10,
+      "full_timeout_sec": 120
+    },
+    {
+      "spec": "specs/passivation/passivation.qnt",
+      "main": "passivationB",
+      "invariant": "noLostReply",
+      "max_steps": 5,
+      "timeout_sec": 60,
+      "full_max_steps": 10,
+      "full_timeout_sec": 120
+    },
+    {
+      "spec": "specs/passivation/passivation.qnt",
+      "main": "passivationB",
+      "invariant": "singleWriter",
+      "max_steps": 5,
+      "timeout_sec": 60,
+      "full_max_steps": 10,
+      "full_timeout_sec": 120
+    },
+    {
+      "spec": "specs/passivation/passivation.qnt",
+      "main": "passivationB",
+      "invariant": "bookkeeping",
+      "max_steps": 5,
+      "timeout_sec": 60,
+      "full_max_steps": 10,
+      "full_timeout_sec": 120
+    }
+  ]
+}

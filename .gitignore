@@ -47,3 +47,7 @@ volume/
 
 # npm
 /node_modules/
+
+# Quint / Apalache
+_apalache-out/
+
