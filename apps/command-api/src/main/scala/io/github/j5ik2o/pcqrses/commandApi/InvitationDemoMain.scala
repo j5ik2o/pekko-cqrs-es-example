@@ -22,6 +22,7 @@ import org.apache.pekko.util.Timeout
 import java.net.URI
 import java.nio.channels.FileChannel
 import java.nio.file.{Path, StandardOpenOption}
+import java.util.Locale
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.util.Using
@@ -42,15 +43,25 @@ object InvitationDemoMain {
       Behaviors.same
   }
 
+  private def commandLineId(value: String): String = {
+    require(value.forall(_ <= '\u007f'), "Expected a canonical ULID")
+    value.toUpperCase(Locale.ROOT)
+  }
+
   def main(args: Array[String]): Unit = {
     val operation = args.toList match {
       case "create" :: conversation :: owner :: Nil =>
-        Operation.Create(ConversationId(conversation), MemberId(owner))
+        Operation.Create(
+          ConversationId(commandLineId(conversation)),
+          MemberId(commandLineId(owner)))
       case "start" :: invitation :: conversation :: member :: Nil =>
         Operation.Start(
-          InvitationId(invitation),
-          InvitationTarget(ConversationId(conversation), MemberId(member)))
-      case "resume" :: invitation :: Nil => Operation.Resume(InvitationId(invitation))
+          InvitationId(commandLineId(invitation)),
+          InvitationTarget(
+            ConversationId(commandLineId(conversation)),
+            MemberId(commandLineId(member))))
+      case "resume" :: invitation :: Nil =>
+        Operation.Resume(InvitationId(commandLineId(invitation)))
       case _ =>
         throw new IllegalArgumentException(
           "Usage: create <conversationId> <ownerId> | start <invitationId> <conversationId> <memberId> | resume <invitationId>")

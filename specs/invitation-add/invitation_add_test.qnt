@@ -5,7 +5,7 @@ module invitation_add_test {
     start(Absent, false)
       .then(receive(1)).then(save(1)).then(crash)
       .then(changeCapacity).then(receive(1)).then(respond(1))
-      .expect(state.response.result == Added and state.saved.additions == 1)
+      .expect(state.response.result == Added and state.saved.additions == 1 and state.saved.owner == ThisInvitation)
 
   run replaysRejectionAfterCapacityChangesTest =
     start(Absent, true)

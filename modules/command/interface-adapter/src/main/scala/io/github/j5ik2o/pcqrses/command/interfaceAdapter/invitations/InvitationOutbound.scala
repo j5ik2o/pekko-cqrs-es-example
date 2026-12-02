@@ -13,6 +13,9 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.*
 
 object InvitationOutbound {
+  // Keep the existing reply lifetime for short waits. Retries reuse the same key.
+  private val MinimumAskTimeout = 30.seconds
+
   enum Delivery {
     case Delivered, Rejected, Unconfirmed
   }
@@ -28,10 +31,11 @@ object InvitationOutbound {
   ): Behavior[InvitationProcessManager.Dispatch] = Behaviors.setup { context =>
     given Scheduler = context.system.scheduler
     given ExecutionContext = context.executionContext
-    given Timeout = Timeout(30.seconds)
     val log = context.log
 
     Behaviors.receiveMessage { dispatch =>
+      given Timeout =
+        Timeout(math.max(MinimumAskTimeout.toNanos, dispatch.responseWait.toNanos).nanos)
       val target = dispatch.target
       val key = dispatch.pending.key
       key.step match {

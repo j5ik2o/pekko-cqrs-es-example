@@ -52,11 +52,16 @@ module invitation_add {
     state.pending == Idle,
     state' = remember({ ...state, pending: InFlight(payload), response: empty }, "received"),
   }
-  action save(payload: int): bool = all {
+  action saveWithOwnership(payload: int, persistOwner: bool): bool = all {
     state.pending == InFlight(payload),
     state.saved.receipt.result == Empty,
-    state' = commit(state, payload),
+    state' = {
+      val committed = commit(state, payload)
+      if (persistOwner) committed
+      else { ...committed, saved: { ...committed.saved, owner: state.saved.owner } }
+    },
   }
+  action save(payload: int): bool = saveWithOwnership(payload, true)
   action respond(payload: int): bool = all {
     state.pending == InFlight(payload),
     state.saved.receipt.result != Empty,
@@ -73,13 +78,17 @@ module invitation_add {
     state.pending == Idle,
     state' = compensate(state),
   }
-  action step = {
+  action stepWithOwnership(persistOwner: bool): bool = {
     nondet payload = Set(1, 2).oneOf()
-    any { receive(payload), save(payload), respond(payload), crash, changeCapacity, remove }
+    any { receive(payload), saveWithOwnership(payload, persistOwner), respond(payload), crash, changeCapacity, remove }
   }
+  action step = stepWithOwnership(true)
+  action stepWithoutOwnership = stepWithOwnership(false)
 
   val atomicCommit = state.saved.receipt == state.firstDecision and
     state.saved.additions == (if (state.saved.receipt.result == Added) 1 else 0)
+  val successfulAddOwnsMember = (state.saved.receipt.result == Added and not(state.saved.cancelled))
+    implies state.saved.owner == ThisInvitation
   val firstResult = (state.response.result != Empty and
     state.response.payload == state.firstDecision.payload) implies state.response.result == state.firstDecision.result
   val collisionChecked = (state.response.result != Empty and

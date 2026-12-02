@@ -26,6 +26,7 @@ object InvitationProcessManager {
   final case class Dispatch(
     target: InvitationTarget,
     pending: PendingStep,
+    responseWait: FiniteDuration,
     replyTo: ActorRef[InvitationCommand])
 
   private enum State(val status: InvitationStatus) {
@@ -105,11 +106,13 @@ object InvitationProcessManager {
           def send(state: State.Waiting): Unit = {
             val pending = state.pending
             val remaining = JavaDuration.between(clock.instant(), pending.deadline)
+            val remainingNanos = if (remaining.isNegative) 0L else remaining.toNanos
             timers.startSingleTimer(
               TimerKey,
               Timeout(pending.key, pending.attempt),
-              (if (remaining.isNegative) 0L else remaining.toNanos).nanos)
-            outbound ! Dispatch(state.target, pending, context.self)
+              remainingNanos.nanos)
+            val responseWait = math.max(remainingNanos, settings.responseTimeout.toNanos).nanos
+            outbound ! Dispatch(state.target, pending, responseWait, context.self)
           }
 
           PersistenceEffector.fromConfig(config) { (recovered, effector) =>

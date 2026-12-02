@@ -62,14 +62,20 @@ demo() {
 printf -v conversation '%026d' 401
 printf -v owner '%026d' 402
 printf -v member '%026d' 403
-printf -v invitation '%026d' 404
+printf -v invitation_prefix '%024d' 404
+invitation="${invitation_prefix}AB"
 {
   demo create "$conversation" "$owner"
   demo start "$invitation" "$conversation" "$member"
-  demo resume "$invitation"
+  demo resume "${invitation_prefix}aB"
   demo start "$invitation" "$conversation" "$member"
 } 2>&1 | tee "$logs/demo.log"
 
 test "$(rg -c "^invitation-notification $invitation:send-notification" "$logs/demo.log")" = 1
 test "$(rg -c "^invitation-status $invitation Completed" "$logs/demo.log")" = 3
+if demo resume "${invitation_prefix}AO" > "$logs/invalid-ulid.log" 2>&1; then
+  echo '曖昧な文字 O を含む ULID を拒否できませんでした。' >&2
+  exit 1
+fi
+rg -q 'Expected a canonical ULID' "$logs/invalid-ulid.log"
 echo '招待の起動、別プロセスでの復旧、重複開始を確認しました。'
