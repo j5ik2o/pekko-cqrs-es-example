@@ -66,21 +66,29 @@ class CreateUserAccountMutationSpec
       result.futureValue shouldBe successResponse
     }
 
-    "return both validation errors without sending Create" in {
+    "return both validation errors with ValidationError extensions without sending Create" in {
       val aggregate = createTestProbe[UserAccountProtocol.Command]()
       val response = executeMutation(aggregate.ref, "a" * 257, "Lovelace", "invalid").futureValue
 
       val errors = response.hcursor.get[Vector[Json]]("errors").toOption.value
       errors should have size 1
       expectNoCommands(aggregate)
-      val message = errors.head.hcursor.get[String]("message").toOption.value
-      message.split(", ").toVector should contain theSameElementsAs Vector(
+      val error = errors.head.hcursor
+      val expectedMessages = Vector(
         "Invalid first name: First name is too long",
         "Invalid email: Invalid email format"
       )
+      withClue(s"Response was ${response.noSpaces}: ") {
+        val message = error.get[String]("message").toOption.value
+        message.split(", ").toVector should contain theSameElementsAs expectedMessages
+        val extensions = error.downField("extensions")
+        extensions.get[String]("type") shouldBe Right("ValidationError")
+        extensions.get[Vector[String]]("errors").toOption.value should
+          contain theSameElementsAs expectedMessages
+      }
     }
 
-    "return the current GraphQL error response when the actor ask times out" in {
+    "return CommandError extensions when the actor ask times out" in {
       val aggregate = createTestProbe[UserAccountProtocol.Command]()
       val result = executeMutation(aggregate.ref, "Ada", "Lovelace", email)
 
@@ -96,7 +104,9 @@ class CreateUserAccountMutationSpec
         error.get[Vector[String]]("path") shouldBe Right(Vector("createUserAccount"))
         error.get[String]("message").toOption.value should startWith(
           "Failed to create user account: UnexpectedError(Failed to communicate with actor: Ask timed out")
-        error.downField("extensions").succeeded shouldBe false
+        val extensions = error.downField("extensions")
+        extensions.get[String]("type") shouldBe Right("CommandError")
+        extensions.get[String]("code") shouldBe Right("CREATE_USER_FAILED")
       }
     }
   }
