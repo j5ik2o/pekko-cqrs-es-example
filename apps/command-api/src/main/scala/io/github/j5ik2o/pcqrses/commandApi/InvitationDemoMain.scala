@@ -8,13 +8,15 @@ import io.github.j5ik2o.pcqrses.command.interfaceAdapter.contract.invitations.In
   GetInvitationStatus,
   StartInvitation
 }
-import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.{
-  InvitationOutbound,
-  InvitationRuntime
+import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.InvitationOutbound.{
+  Delivery,
+  SendNotification
 }
+import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.InvitationRuntime
 import io.github.j5ik2o.pcqrses.command.interfaceAdapter.invitations.InvitationRuntime.Command.*
-import org.apache.pekko.actor.typed.{ActorSystem, Scheduler}
+import org.apache.pekko.actor.typed.{ActorSystem, Behavior, Scheduler}
 import org.apache.pekko.actor.typed.scaladsl.AskPattern.*
+import org.apache.pekko.actor.typed.scaladsl.Behaviors
 import org.apache.pekko.util.Timeout
 
 import java.net.URI
@@ -29,6 +31,15 @@ object InvitationDemoMain {
     case Create(id: ConversationId, owner: MemberId)
     case Start(id: InvitationId, target: InvitationTarget)
     case Resume(id: InvitationId)
+  }
+
+  private def consoleNotification: Behavior[SendNotification] = Behaviors.receiveMessage {
+    message =>
+      val target = message.target
+      System.out.println(
+        s"invitation-notification ${message.key.value} ${target.conversationId.value} ${target.memberId.value}")
+      message.replyTo ! (if (System.out.checkError()) Delivery.Unconfirmed else Delivery.Delivered)
+      Behaviors.same
   }
 
   def main(args: Array[String]): Unit = {
@@ -75,10 +86,8 @@ object InvitationDemoMain {
         Using.resource(
           Option(channel.tryLock()).getOrElse(
             throw new IllegalStateException("Another invitation demo owns these tables"))) { _ =>
-          val system = ActorSystem(
-            InvitationRuntime(InvitationOutbound.console(System.out)),
-            "invitation-demo",
-            config)
+          val system =
+            ActorSystem(InvitationRuntime(consoleNotification), "invitation-demo", config)
           try run(operation, system)
           finally {
             system.terminate()

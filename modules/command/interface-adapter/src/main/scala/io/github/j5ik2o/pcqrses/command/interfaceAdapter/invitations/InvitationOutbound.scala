@@ -9,7 +9,6 @@ import org.apache.pekko.actor.typed.scaladsl.AskPattern.*
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
 import org.apache.pekko.util.Timeout
 
-import java.io.PrintStream
 import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.*
 
@@ -22,15 +21,6 @@ object InvitationOutbound {
     target: InvitationTarget,
     key: InvitationKey,
     replyTo: ActorRef[Delivery])
-
-  def console(output: PrintStream): Behavior[SendNotification] = Behaviors.receiveMessage {
-    message =>
-      val target = message.target
-      output.println(
-        s"invitation-notification ${message.key.value} ${target.conversationId.value} ${target.memberId.value}")
-      message.replyTo ! (if (output.checkError()) Delivery.Unconfirmed else Delivery.Delivered)
-      Behaviors.same
-  }
 
   def apply(
     conversations: ActorRef[ConversationCommand],
