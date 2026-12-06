@@ -2,10 +2,11 @@ name: Review Thread Resolution
 
 on:
   # Give every new head the required status. Without it, a head that gets no review
-  # event has no status until the daily schedule, and auto-merge waits.
+  # event has no status until the daily schedule, and auto-merge waits. Retargeting
+  # the base to main keeps the head and sends only edited.
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
   # A reply to a thread arrives as a pull_request_review submitted event, even a
   # single one. pull_request_review_comment only made a second run for the same
   # reply, so it is not subscribed.
@@ -31,10 +32,12 @@ on:
         type: boolean
 
 jobs:
-  # Bot reviews with no body are evaluated too (no if). The payload does not tell a
-  # reply to an existing thread from a review that adds new threads with no body,
-  # and there is no merge queue to evaluate a skipped review again later.
+  # Skip only edits that keep the base (body, title). Bot reviews with no body are
+  # evaluated too. The payload does not tell a reply to an existing thread from a
+  # review that adds new threads with no body, and there is no merge queue to
+  # evaluate a skipped review again later.
   refresh:
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base
     uses: j5ik2o/ci/.github/workflows/review-thread-resolution.yml@v1
     permissions:
       contents: read

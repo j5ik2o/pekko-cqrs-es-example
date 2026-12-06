@@ -6,8 +6,11 @@ on the default branch, so subscribing to it makes runs on main.
 pull_request_review_comment makes a second run for a thread reply that already
 arrives as pull_request_review. Bot reviews with no body are evaluated too: the
 payload of a thread reply and of a review that adds new threads with no body is
-the same. The definition before the fix and an if that skips bot reviews with no
-body are replayed as negative controls. Uses only the standard library.
+the same. Retargeting the base to main keeps the head and sends only
+pull_request edited, so edited is subscribed and only edits that keep the base are
+skipped. The definition before the fix, the definition without edited, and an if
+that skips bot reviews with no body are replayed as negative controls. Uses only
+the standard library.
 """
 
 from __future__ import annotations
@@ -74,9 +77,9 @@ jobs:
 
 # An if that skips bot reviews with no body (the form of ideo-plus/fraktor-rs#1381). In a
 # repository with no merge queue, it misses a review that adds new threads with no body.
-SKIP_BOT_NO_BODY_IF = (
-    "${{ !(github.event.sender.type == 'Bot' && github.event_name == 'pull_request_review'"
-    " && github.event.action == 'submitted' && !github.event.review.body) }}"
+SKIP_BOT_NO_BODY = (
+    "!(github.event.sender.type == 'Bot' && github.event_name == 'pull_request_review'"
+    " && github.event.action == 'submitted' && !github.event.review.body)"
 )
 
 TOKEN = re.compile(
@@ -177,10 +180,18 @@ def evaluate(expression: str, context: dict):
     return Expression(expression, context).value()
 
 
-def read_definition(text: str) -> tuple[set[str], str]:
-    """Return the event names under on: and the if of the refresh job."""
+Triggers = dict[str, "set[str] | None"]
+
+
+def read_definition(text: str) -> tuple[Triggers, str]:
+    """Return the events under on: with their types (None for any), and the if of the refresh job."""
     on_block = re.search(r"^on:\n((?:[ #].*\n|\n)*)", text, re.MULTILINE).group(1)
-    names = set(re.findall(r"^  ([a-z_]+):", on_block, re.MULTILINE))
+    triggers: Triggers = {}
+    for name, body in re.findall(r"^  ([a-z_]+):\n?((?:    .*\n)*)", on_block, re.MULTILINE):
+        types = re.search(r"^    types: \[(.*)\]$", body, re.MULTILINE)
+        triggers[name] = (
+            {t.strip() for t in types.group(1).split(",")} if types else None
+        )
     block = re.search(r"^  refresh:\n((?:    .*\n)*)", text, re.MULTILINE).group(1)
     folded = re.search(r"^    if: >-\n((?:      .*\n)+)", block, re.MULTILINE)
     inline = re.search(r"^    if: (?!>-)(.+)$", block, re.MULTILINE)
@@ -189,8 +200,11 @@ def read_definition(text: str) -> tuple[set[str], str]:
     elif inline:
         job_if = inline.group(1)
     else:
-        job_if = "${{ true }}"
-    return names, job_if
+        job_if = "true"
+    job_if = job_if.strip()
+    if job_if.startswith("${{") and job_if.endswith("}}"):
+        job_if = job_if[3:-2].strip()
+    return triggers, job_if
 
 
 def pull_request_filters(text: str) -> dict[str, str]:
@@ -205,12 +219,11 @@ def sender(login: str) -> dict:
     return {"login": login, "type": "Bot" if login.endswith("[bot]") else "User"}
 
 
-def pr_event(action: str, login: str) -> tuple[str, dict]:
-    return "pull_request", {
-        "action": action,
-        "sender": sender(login),
-        "pull_request": {"number": 42},
-    }
+def pr_event(action: str, login: str, changes: dict | None = None) -> tuple[str, dict]:
+    payload = {"action": action, "sender": sender(login), "pull_request": {"number": 42}}
+    if changes is not None:
+        payload["changes"] = changes
+    return "pull_request", payload
 
 
 def review(action: str, login: str, body: str | None) -> tuple[str, dict]:
@@ -248,6 +261,16 @@ EVENTS: list[tuple[str, tuple[str, dict], Outcome]] = [
     ("human push", pr_event("synchronize", "j5ik2o"), "evaluated"),
     ("bot push", pr_event("synchronize", "dependabot[bot]"), "evaluated"),
     ("PR opened", pr_event("opened", "j5ik2o"), "evaluated"),
+    (
+        "base retargeted to main",
+        pr_event("edited", "j5ik2o", {"base": {"ref": {"from": "feature"}}}),
+        "evaluated",
+    ),
+    (
+        "PR body edit",
+        pr_event("edited", "j5ik2o", {"body": {"from": "old"}}),
+        "skipped",
+    ),
     (
         "bot review with a body",
         review("submitted", "coderabbitai[bot]", "Actionable comments posted: 2"),
@@ -314,15 +337,18 @@ EVENTS: list[tuple[str, tuple[str, dict], Outcome]] = [
 ]
 
 
-def outcome(triggers: set[str], job_if: str, event: tuple[str, dict]) -> Outcome:
+def outcome(triggers: Triggers, job_if: str, event: tuple[str, dict]) -> Outcome:
     event_name, payload = event
     if event_name not in triggers:
+        return "no run"
+    types = triggers[event_name]
+    if types is not None and payload.get("action") not in types:
         return "no run"
     context = {"github": {"event_name": event_name, "event": payload}, "inputs": {}}
     return "evaluated" if evaluate(job_if, context) else "skipped"
 
 
-def violations(triggers: set[str], job_if: str) -> list[str]:
+def violations(triggers: Triggers, job_if: str) -> list[str]:
     found = []
     for name, event, expected in EVENTS:
         actual = outcome(triggers, job_if, event)
@@ -339,7 +365,7 @@ class ReviewThreadResolutionTriggers(unittest.TestCase):
     def test_every_new_head_on_main_gets_a_run(self):
         self.assertEqual(
             pull_request_filters(WORKFLOW.read_text(encoding="utf-8")),
-            {"branches": "[main]", "types": "[opened, synchronize, reopened]"},
+            {"branches": "[main]", "types": "[opened, synchronize, reopened, edited]"},
         )
 
     def test_before_the_fix_comments_ran_on_main_and_pushes_got_no_status(self):
@@ -349,6 +375,8 @@ class ReviewThreadResolutionTriggers(unittest.TestCase):
                 "human push: no run (expected evaluated)",
                 "bot push: no run (expected evaluated)",
                 "PR opened: no run (expected evaluated)",
+                "base retargeted to main: no run (expected evaluated)",
+                "PR body edit: no run (expected skipped)",
                 "bot thread reply comment: evaluated (expected no run)",
                 "human thread reply comment: evaluated (expected no run)",
                 "human top-level reply: evaluated (expected no run)",
@@ -357,10 +385,23 @@ class ReviewThreadResolutionTriggers(unittest.TestCase):
             ],
         )
 
-    def test_skipping_bot_reviews_with_no_body_misses_new_threads(self):
-        triggers, _ = read_definition(WORKFLOW.read_text(encoding="utf-8"))
+    def test_without_edited_a_base_retargeted_to_main_gets_no_status(self):
+        text = WORKFLOW.read_text(encoding="utf-8").replace(
+            "types: [opened, synchronize, reopened, edited]",
+            "types: [opened, synchronize, reopened]",
+        )
         self.assertEqual(
-            violations(triggers, SKIP_BOT_NO_BODY_IF),
+            violations(*read_definition(text)),
+            [
+                "base retargeted to main: no run (expected evaluated)",
+                "PR body edit: no run (expected skipped)",
+            ],
+        )
+
+    def test_skipping_bot_reviews_with_no_body_misses_new_threads(self):
+        triggers, job_if = read_definition(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertEqual(
+            violations(triggers, f"({job_if}) && {SKIP_BOT_NO_BODY}"),
             [
                 "bot thread reply: skipped (expected evaluated)",
                 "bot review with new threads and no body: skipped (expected evaluated)",
