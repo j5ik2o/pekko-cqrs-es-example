@@ -285,6 +285,9 @@ jobs:
       - name: Test the Quint check script
         run: python3 -m unittest discover -s tools/tests -p 'test_quint_*.py' -v
 
+      - name: Test the review thread resolution triggers
+        run: python3 tools/tests/test_workflow_triggers.py -v
+
       - name: Check the Quint specs
         run: bash tools/quint-check-specs.sh
 
