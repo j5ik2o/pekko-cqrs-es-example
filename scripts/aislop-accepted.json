@@ -7,21 +7,9 @@
     "security"
   ],
   "missingToolsAllowed": {
-    "ruff": "ruff は Python の format/lint に使うが、このリポジトリは Scala が主体で、Python は scripts/ 配下の補助スクリプトのみ。aislop とは別に ruff を導入していないため、未導入を許可する。",
     "scalafmt": "このリポジトリは sbt-scalafmt（project/plugins.sbt、build.sbt の lint の alias、CI の lint ジョブ）で整形を確かめていて、scalafmt の単体の実行ファイルを入れていない。format の Scala 側は aislop では見ず、sbt の lint で見る。"
   },
   "accepted": [
-    {
-      "reason": "scripts/aislop-check-bootstrap.mjs は j5ik2o/ci の aislop-check-v6 の aislop/bootstrap.mjs の写しで、ピンの SHA-256 で中身を固定している。ここでは分けられないため、理由付きで受け入れる。解消は https://github.com/j5ik2o/takt-dash/issues/476 で追跡し、issue が閉じたらこのエントリを削除する。",
-      "findings": [
-        {
-          "engine": "code-quality",
-          "rule": "complexity/file-too-large",
-          "file": "scripts/aislop-check-bootstrap.mjs",
-          "message": "File too large (limit: 400, flagged above 441 lines)"
-        }
-      ]
-    },
     {
       "reason": "aislop 0.22.2 で Scala のファイルが対象になり（対象 4 → 80）、0.20.1 では見えていなかった指摘。直すまで理由付きで受け入れる。解消は https://github.com/j5ik2o/pekko-cqrs-es-example/issues/39 で追跡し、issue が閉じたらこのエントリを削除する。",
       "findings": [
