@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package io.github.j5ik2o.pcqrses.command.interfaceAdapter.wire.users;
+
+import "google/protobuf/timestamp.proto";
+
+// 空の姓名と欠落を区別し、復号時に不正な UTF-8 を検出する。
+message Name {
+  optional bytes first = 1;
+  optional bytes last = 2;
+}
+
+message CreateRequest {
+  string id = 1;
+  Name name = 2;
+  string email = 3;
+  string reply_to = 4;
+}
+
+message RenameRequest {
+  string id = 1;
+  Name name = 2;
+  string reply_to = 3;
+}
+
+message Request {
+  string id = 1;
+  string reply_to = 2;
+}
+
+message Account {
+  string id = 1;
+  Name name = 2;
+  string email = 3;
+  optional bool deleted = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message RenameFailure {
+  enum Reason { UNSPECIFIED = 0; FAMILY_NAME_SAME = 1; }
+  string id = 1;
+  Reason reason = 2;
+}
+
+message DeleteFailure {
+  enum Reason { UNSPECIFIED = 0; ALREADY_DELETED = 1; }
+  string id = 1;
+  Reason reason = 2;
+}
+
+message GetFailure {
+  enum Reason { UNSPECIFIED = 0; NOT_FOUND = 1; }
+  string id = 1;
+  Reason reason = 2;
+}
+
+message Protocol {
+  oneof payload {
+    CreateRequest create = 1;
+    RenameRequest rename = 2;
+    Request delete = 3;
+    Request get = 4;
+    string stop = 5;
+    string create_succeeded = 6;
+    string rename_succeeded = 7;
+    RenameFailure rename_failed = 8;
+    string delete_succeeded = 9;
+    DeleteFailure delete_failed = 10;
+    Account get_succeeded = 11;
+    GetFailure get_failed = 12;
+  }
+}
