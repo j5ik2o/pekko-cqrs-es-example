@@ -65,13 +65,27 @@ object UserAccount {
       case Left(e) =>
         throw new IllegalStateException(s"Invalid emailAddress in snapshot: ${e.message}")
     }
-    UserAccountImpl(
+    restore(
       parsedId,
       deleted,
       UserAccountName(parsedFirstName, parsedLastName),
       parsedEmail,
       createdAt,
       updatedAt)
+  }
+
+  private[command] def restore(
+    id: UserAccountId,
+    deleted: Boolean,
+    name: UserAccountName,
+    emailAddress: EmailAddress,
+    createdAt: DateTime,
+    updatedAt: DateTime
+  ): UserAccount = UserAccountImpl(id, deleted, name, emailAddress, createdAt, updatedAt)
+
+  private[command] def isDeleted(user: UserAccount): Boolean = user match {
+    case u: UserAccountImpl => u.deleted
+    case _ => throw new IllegalArgumentException("未対応の UserAccount 実装")
   }
 
   def unapply(
